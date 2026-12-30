@@ -1,13 +1,24 @@
 """
-Astrix AI - Layer 2 C# Roslyn & AST Compiler Engine
+Astrix AI - Layer 2 C# Compiler Engine
 
-In-memory Roslyn AST parser and symbol validator for C#. Performs syntax analysis,
-brace balancing, using-directive namespace checks (CS0246), and context symbol lookup (CS0103).
+CSharpCompilerEngine compiles C# with the real Roslyn compiler through the Astrix Roslyn
+host (see roslyn_client.py). Diagnostics are genuine compiler diagnostics: syntax, binding,
+type checking, overload resolution and nullable analysis against the .NET reference assemblies.
+
+When the host is unavailable (no dotnet, or `astrix roslyn build` not run yet) it falls back to
+PatternCSharpEngine, the older regex-based heuristic checker, and says so in an INFO diagnostic.
+
+ASTRIX_CSHARP_ENGINE selects the behaviour:
+  auto     Roslyn when available, otherwise pattern fallback (default)
+  roslyn   Roslyn required; an ERROR diagnostic is reported when it is unavailable
+  pattern  always use the pattern-based heuristic checker
 """
 
+from astrix.env import env as assay_env
+import os
 import re
 import time
-from typing import List, Set, Dict, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 from astrix.compiler.base import (
     BaseCompilerEngine,
     CompilationResult,
@@ -56,9 +67,10 @@ CSHARP_KEYWORDS: Set[str] = {
 }
 
 
-class CSharpCompilerEngine(BaseCompilerEngine):
+class PatternCSharpEngine(BaseCompilerEngine):
     """
-    In-memory Roslyn AST and C# syntax analyzer.
+    Heuristic, regex-based C# checker (brackets, common missing usings, semicolons, undeclared
+    names). Not a compiler: expect false positives and missed errors. Used only as a fallback.
     """
 
     def __init__(self):
@@ -234,3 +246,109 @@ class CSharpCompilerEngine(BaseCompilerEngine):
             ast_node_count=max(ast_node_count, len(lines) * 2),
             execution_time_ms=elapsed_ms
         )
+
+
+_SEVERITY_MAP = {
+    "Error": DiagnosticSeverity.ERROR,
+    "Warning": DiagnosticSeverity.WARNING,
+    "Info": DiagnosticSeverity.INFO,
+}
+
+
+class RoslynCSharpEngine(BaseCompilerEngine):
+    """Real C# compilation via the Astrix Roslyn host. Raises RoslynUnavailableError if it cannot run."""
+
+    def __init__(self, options: Optional[Dict[str, Any]] = None):
+        super().__init__("csharp")
+        self.options = options
+
+    def compile_and_analyze(self, code: str) -> CompilationResult:
+        from astrix.compiler.roslyn_client import RoslynHost, RoslynUnavailableError, default_options
+
+        start_time = time.perf_counter()
+        response = RoslynHost.shared().analyze(code, self.options if self.options is not None else default_options())
+        if not response.get("ok"):
+            raise RoslynUnavailableError(f"Roslyn host error: {response.get('error', 'unknown')}")
+
+        lines = code.splitlines()
+        diagnostics: List[Diagnostic] = []
+        for item in response.get("diagnostics", []):
+            line = int(item.get("line", 0))
+            diagnostics.append(
+                Diagnostic(
+                    line=line,
+                    column=int(item.get("column", 0)),
+                    code=str(item.get("id", "CS????")),
+                    message=str(item.get("message", "")),
+                    severity=_SEVERITY_MAP.get(item.get("severity"), DiagnosticSeverity.INFO),
+                    source_line=lines[line - 1] if 0 < line <= len(lines) else None,
+                )
+            )
+        if response.get("truncated"):
+            diagnostics.append(
+                Diagnostic(line=0, column=0, code="ASTRIX_ROSLYN_TRUNCATED",
+                           message=f"Only the first {len(response.get('diagnostics', []))} diagnostics are shown "
+                                   f"({response.get('errorCount', 0)} errors in total).",
+                           severity=DiagnosticSeverity.INFO)
+            )
+        for missing in response.get("missingReferences", []):
+            diagnostics.append(
+                Diagnostic(line=0, column=0, code="ASTRIX_REFERENCE_NOT_FOUND",
+                           message=f"Reference assembly not found and ignored: {missing}",
+                           severity=DiagnosticSeverity.WARNING)
+            )
+
+        return CompilationResult(
+            is_success=int(response.get("errorCount", 0)) == 0,
+            diagnostics=diagnostics,
+            language="csharp",
+            ast_node_count=int(response.get("syntaxNodeCount", 0)),
+            execution_time_ms=(time.perf_counter() - start_time) * 1000,
+        )
+
+
+class CSharpCompilerEngine(BaseCompilerEngine):
+    """
+    C# engine used by the rest of Astrix. Roslyn first; pattern fallback per ASTRIX_CSHARP_ENGINE.
+    `last_backend` tells which one produced the most recent result ("roslyn" or "pattern").
+    """
+
+    def __init__(self, mode: Optional[str] = None):
+        super().__init__("csharp")
+        self.mode = (mode or assay_env("CSHARP_ENGINE", "auto")).strip().lower()
+        self.last_backend: Optional[str] = None
+
+    def compile_and_analyze(self, code: str) -> CompilationResult:
+        from astrix.compiler.roslyn_client import RoslynUnavailableError
+
+        if self.mode == "pattern":
+            self.last_backend = "pattern"
+            return PatternCSharpEngine().compile_and_analyze(code)
+
+        try:
+            result = RoslynCSharpEngine().compile_and_analyze(code)
+            self.last_backend = "roslyn"
+            return result
+        except RoslynUnavailableError as exc:
+            reason = str(exc)
+
+        if self.mode == "roslyn":
+            self.last_backend = None
+            return CompilationResult(
+                is_success=False,
+                diagnostics=[Diagnostic(line=0, column=0, code="ASTRIX_ROSLYN_UNAVAILABLE",
+                                        message=f"Roslyn C# compiler unavailable: {reason}",
+                                        severity=DiagnosticSeverity.ERROR)],
+                language="csharp",
+            )
+
+        self.last_backend = "pattern"
+        result = PatternCSharpEngine().compile_and_analyze(code)
+        result.diagnostics.insert(
+            0,
+            Diagnostic(line=0, column=0, code="ASTRIX_ROSLYN_FALLBACK",
+                       message=f"Roslyn unavailable: {reason.rstrip('.')}. Using heuristic pattern checks; "
+                               f"results are approximate. Run 'astrix roslyn build' to enable the real compiler.",
+                       severity=DiagnosticSeverity.INFO),
+        )
+        return result

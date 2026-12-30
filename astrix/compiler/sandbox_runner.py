@@ -6,6 +6,7 @@ Verifies that compiled code doesn't just build, but actually executes cleanly
 without unhandled runtime exceptions, memory leaks, or infinite loops.
 """
 
+from astrix.env import env as assay_env
 import os
 import sys
 import tempfile
@@ -220,7 +221,7 @@ class SandboxRunner:
             )
 
         docker_bin, docker_reason = _docker_status()
-        allow_host = os.environ.get("ASTRIX_ALLOW_HOST_EXECUTION", "0") == "1"
+        allow_host = assay_env("ALLOW_HOST_EXECUTION", "0") == "1"
 
         temp_dir = tempfile.mkdtemp(prefix="atx_py_sandbox_")
         temp_path = os.path.join(temp_dir, "exec_target.py")
@@ -370,7 +371,7 @@ class SandboxRunner:
         start_time = time.perf_counter()
 
         docker_bin, docker_reason = _docker_status()
-        allow_host = os.environ.get("ASTRIX_ALLOW_HOST_EXECUTION", "0") == "1"
+        allow_host = assay_env("ALLOW_HOST_EXECUTION", "0") == "1"
 
         temp_dir = tempfile.mkdtemp(prefix="atx_node_sandbox_")
         temp_path = os.path.join(temp_dir, "exec_target.js")

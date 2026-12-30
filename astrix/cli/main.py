@@ -1,17 +1,18 @@
 """
-Astrix AI - Local-First Unified CLI & Server Entry Point
+Softably Assay - Local-First Unified CLI & Server Entry Point
 
 Commands:
-  astrix check [path]        Executes local CPU AST & compiler check (0 server cost)
-  astrix synthesize [prompt] Runs the AI determinism loop (Ollama / Local LLM / Claude / OpenAI)
-  astrix serve               Launches local API server for Web / VS Code Extension
-  astrix lsp                 Starts universal Language Server Protocol (LSP) for Cursor/Windsurf/VSCode
-  astrix pr-bot              Executes automated GitHub Pull Request Reviewer bot
-  astrix dataset             Manages fine-tuning dataset export (Alpaca, ShareGPT, HuggingFace)
-  astrix init                Generates .astrixrc.json configuration file
-  astrix install-hooks       Installs local Git pre-commit hook
+  assay check [path]        Executes local CPU AST & compiler check (0 server cost)
+  assay synthesize [prompt] Runs the AI determinism loop (Ollama / Local LLM / Claude / OpenAI)
+  assay serve               Launches local API server for Web / VS Code Extension
+  assay lsp                 Starts universal Language Server Protocol (LSP) for Cursor/Windsurf/VSCode
+  assay pr-bot              Executes automated GitHub Pull Request Reviewer bot
+  assay dataset             Manages fine-tuning dataset export (Alpaca, ShareGPT, HuggingFace)
+  assay init                Generates .assayrc.json configuration file
+  assay install-hooks       Installs local Git pre-commit hook
 """
 
+from astrix.env import env as assay_env
 import argparse
 import json
 import logging
@@ -42,6 +43,36 @@ def setup_logging(verbose: bool):
     )
 
 
+def run_roslyn_cmd(args) -> int:
+    from astrix.compiler import roslyn_client as rc
+
+    if args.ros_action == "build":
+        try:
+            path = rc.build_host(force=args.force, log=print)
+        except rc.RoslynUnavailableError as exc:
+            print(f"[x] {exc}")
+            return 1
+        print(f"[+] Roslyn host ready: {path}")
+        args.ros_action = "status"
+
+    dotnet = rc.find_dotnet()
+    host = rc.locate_host()
+    mode = assay_env("CSHARP_ENGINE", "auto")
+    print(f"[*] ASSAY_CSHARP_ENGINE  : {mode}")
+    print(f"[*] dotnet               : {dotnet or 'not found'}")
+    print(f"[*] Roslyn host          : {host or 'not built (run: assay roslyn build)'}")
+    if not (dotnet and host):
+        print("[!] C# checks use the heuristic pattern fallback.")
+        return 1
+    try:
+        info = rc.RoslynHost.shared().ping()
+    except rc.RoslynUnavailableError as exc:
+        print(f"[x] Roslyn host failed to start: {exc}")
+        return 1
+    print(f"[+] Roslyn {info.get('roslynVersion')} on .NET {info.get('runtime')}, C# {info.get('languageVersion')}")
+    return 0
+
+
 def run_check_cmd():
     path = sys.argv[1] if len(sys.argv) > 1 else "."
     is_clean, scanned, errors, _ = run_local_code_check(path)
@@ -50,38 +81,39 @@ def run_check_cmd():
 
 def main():
     parser = argparse.ArgumentParser(
-        prog="astrix",
-        description="Astrix AI - Local-First Deterministic Code Engine"
+        prog="assay",
+        description="Softably Assay - verify AI-written code on your own machine"
     )
     subparsers = parser.add_subparsers(dest="command", help="Command to execute")
 
-    # Command 1: astrix check
+    # Command 1: assay check
     check_parser = subparsers.add_parser("check", help="Run local AST, compiler, and Security Sentry checks on CPU")
     check_parser.add_argument("path", type=str, nargs="?", default=".", help="Path to file or directory to scan")
     check_parser.add_argument("-v", "--verbose", action="store_true", help="Verbose logs")
+    check_parser.add_argument("--staged", action="store_true", help="Check only the files staged for the next git commit")
 
-    # Command 2: astrix synthesize
+    # Command 2: assay synthesize
     syn_parser = subparsers.add_parser("synthesize", help="Synthesize clean code via local AI determinism loop")
     syn_parser.add_argument("-p", "--prompt", type=str, required=True, help="Prompt description of target code")
     syn_parser.add_argument("-l", "--language", type=str, default="csharp", help="Target language (csharp, python, typescript, sql)")
     syn_parser.add_argument("--provider", type=str, default="ollama", help="LLM provider (ollama, mock, openai, generic, anthropic, gemini)")
-    syn_parser.add_argument("--model", type=str, default="qwen2.5-coder:1.5b", help="Model name")
+    syn_parser.add_argument("--model", type=str, default=None, help="Model ID (default: qwen2.5-coder:1.5b for ollama, claude-opus-5-6 for anthropic; required for openai/gemini/generic)")
     syn_parser.add_argument("--base-url", type=str, default=None, help="Custom endpoint URL for OpenAI-compatible providers (vLLM, DeepSeek, LocalAI)")
     syn_parser.add_argument("-r", "--max-retries", type=int, default=5, help="Max self-correction retries")
     syn_parser.add_argument("-o", "--output", type=str, default=None, help="Save verified code to file")
     syn_parser.add_argument("--with-tests", action="store_true", help="Auto-synthesize unit tests and verify in Dynamic Sandbox")
 
-    # Command 3: astrix serve
+    # Command 3: assay serve
     serve_parser = subparsers.add_parser("serve", help="Launch background API server")
     serve_parser.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000)")
 
-    # Command 4: astrix lsp
+    # Command 4: assay lsp
     subparsers.add_parser("lsp", help="Start Universal Language Server Protocol (LSP) for Cursor, Windsurf, VS Code")
 
-    # Command 5: astrix pr-bot
+    # Command 5: assay pr-bot
     subparsers.add_parser("pr-bot", help="Run GitHub Pull Request Reviewer and Security Sentry bot")
 
-    # Command 6: astrix dataset
+    # Command 6: assay dataset
     ds_parser = subparsers.add_parser("dataset", help="Manage fine-tuning dataset collected from self-correction loops")
     ds_sub = ds_parser.add_subparsers(dest="ds_action", help="Dataset action")
     ds_sub.add_parser("stats", help="Show dataset statistics")
@@ -89,46 +121,55 @@ def main():
     ds_exp.add_argument("--format", type=str, default="alpaca", choices=["alpaca", "sharegpt", "huggingface"], help="Format")
     ds_exp.add_argument("--out", type=str, default="astrix_finetune.json", help="Output file path")
 
-    # Command 7: astrix init
-    subparsers.add_parser("init", help="Generate .astrixrc.json configuration file")
+    # Command 7: assay init
+    subparsers.add_parser("init", help="Generate .assayrc.json configuration file")
 
-    # Command 8: astrix install-hooks
+    # Command 8: assay install-hooks
     subparsers.add_parser("install-hooks", help="Install local Git pre-commit hook")
 
-    # Command 9: astrix undo (Atomic Snapshot Revert)
+    # Command 9: assay undo (Atomic Snapshot Revert)
     subparsers.add_parser("undo", help="Revert the last AI-modified file snapshot")
 
-    # Command 10: astrix snapshots
+    # Command 10: assay snapshots
     snap_parser = subparsers.add_parser("snapshots", help="List atomic time-travel file snapshots")
     snap_parser.add_argument("--clear", action="store_true", help="Clear snapshot history")
 
-    # Command 11: astrix graph (Cross-File Dependency & Symbol Graph)
+    # Command 11: assay graph (Cross-File Dependency & Symbol Graph)
     graph_parser = subparsers.add_parser("graph", help="Analyze cross-file AST dependencies and blast radius")
     graph_parser.add_argument("path", type=str, nargs="?", default=".", help="Root directory of workspace")
     graph_parser.add_argument("--impact", type=str, default=None, help="Calculate files impacted by modifying this target file")
 
-    # Command 12: astrix audit (Deterministic Performance & Anti-Pattern Auditor)
+    # Command 12: assay audit (Deterministic Performance & Anti-Pattern Auditor)
     audit_parser = subparsers.add_parser("audit", help="Audit code for O(N^2) loops, N+1 SQL queries, and async leaks")
     audit_parser.add_argument("path", type=str, nargs="?", default=".", help="File or directory to audit")
 
-    # Command 13: astrix test (Automated Regression Test Suite Synthesizer)
+    # Command 13: assay test (Automated Regression Test Suite Synthesizer)
     test_parser = subparsers.add_parser("test", help="Synthesize and verify standalone regression unit tests")
     test_parser.add_argument("--target", type=str, required=True, help="Target source file to generate tests for")
     test_parser.add_argument("--out", type=str, default=None, help="Output test file path")
     test_parser.add_argument("--provider", type=str, default="ollama", help="LLM provider")
-    test_parser.add_argument("--model", type=str, default="qwen2.5-coder:1.5b", help="Model name")
+    test_parser.add_argument("--model", type=str, default=None, help="Model ID (default: qwen2.5-coder:1.5b for ollama, claude-opus-5-6 for anthropic; required for openai/gemini/generic)")
 
     # Multi-LLM Consensus on synthesize
     syn_parser.add_argument("--consensus", action="store_true", help="Run Multi-LLM Compiler Arbiter across models")
+    syn_parser.add_argument("--consensus-with", action="append", default=[], metavar="PROVIDER[:MODEL]",
+                            help="Extra model to compare in --consensus, e.g. anthropic:claude-opus-5-6 (repeatable)")
 
-    # Command 14: astrix license (Cryptographic License Management)
-    lic_parser = subparsers.add_parser("license", help="Manage cryptographic Astrix license (activate, status, verify)")
+    # Command 14: assay license (Cryptographic License Management)
+    lic_parser = subparsers.add_parser("license", help="Manage the Assay license (activate, status, verify)")
     lic_sub = lic_parser.add_subparsers(dest="lic_action", help="License action")
     act_p = lic_sub.add_parser("activate", help="Activate a purchased license key")
     act_p.add_argument("key", type=str, help="License key (e.g. ASTRIX-PRO-20271017-XXXX-XXXX)")
     lic_sub.add_parser("status", help="Show active license status and features")
     ver_p = lic_sub.add_parser("verify", help="Verify any license key offline/online")
     ver_p.add_argument("key", type=str, help="License key to verify")
+
+    # Command 15: assay roslyn (real C# compiler backend)
+    ros_parser = subparsers.add_parser("roslyn", help="Build or inspect the Roslyn C# compiler backend")
+    ros_sub = ros_parser.add_subparsers(dest="ros_action", help="Roslyn action")
+    ros_build = ros_sub.add_parser("build", help="Build the Roslyn host into the user cache (needs .NET 8+ SDK)")
+    ros_build.add_argument("--force", action="store_true", help="Rebuild even if a build already exists")
+    ros_sub.add_parser("status", help="Show whether C# checks run on Roslyn or the pattern fallback")
 
     args = parser.parse_args()
 
@@ -137,7 +178,17 @@ def main():
         return
 
     if args.command == "check":
-        is_clean, scanned, errors, _ = run_local_code_check(args.path, verbose=args.verbose)
+        files = None
+        if args.staged:
+            from astrix.cli.checker import staged_files
+            files = staged_files(args.path)
+            if files is None:
+                print("[x] --staged needs a git repository.")
+                sys.exit(2)
+            if not files:
+                print("[*] No staged files to check.")
+                sys.exit(0)
+        is_clean, scanned, errors, _ = run_local_code_check(args.path, verbose=args.verbose, files=files)
         sys.exit(0 if is_clean else 1)
 
     elif args.command == "lsp":
@@ -145,9 +196,9 @@ def main():
         if not AstrixLicenseManager.has_pro_access():
             print("\n[🔒 DEVELOPER PRO GEREKLİ / PRO REQUIRED]")
             print("=========================================")
-            print("[*] Astrix Universal LSP Server (Cursor, Windsurf, VS Code) Developer Pro lisansı gerektirir.")
-            print("[*] Lisansınızı aktif edin: astrix license activate <LISANS_ANAHTARI>")
-            print("[*] Lisans edinmek veya öğrenci erişimi için: https://astrix.com.tr/pricing\n")
+            print("[*] Assay LSP server (Cursor, Windsurf, VS Code) Developer Pro lisansı gerektirir.")
+            print("[*] Lisansınızı aktif edin: assay license activate <LISANS_ANAHTARI>")
+            print("[*] Lisans edinmek veya öğrenci erişimi için: https://ai.softably.tech\n")
             sys.exit(1)
         from astrix.cli.lsp_server import run_lsp_server
         run_lsp_server()
@@ -157,9 +208,9 @@ def main():
         if not AstrixLicenseManager.has_team_access():
             print("\n[🔒 TEAM SAAS GEREKLİ / TEAM LICENSE REQUIRED]")
             print("==============================================")
-            print("[*] Astrix Otomatik GitHub / GitLab PR Botu Team SaaS veya Enterprise lisansı gerektirir.")
-            print("[*] Lisansınızı aktif edin: astrix license activate <LISANS_ANAHTARI>")
-            print("[*] Takım lisansı edinmek için: https://astrix.com.tr/pricing\n")
+            print("[*] Assay otomatik GitHub / GitLab PR Botu Team SaaS veya Enterprise lisansı gerektirir.")
+            print("[*] Lisansınızı aktif edin: assay license activate <LISANS_ANAHTARI>")
+            print("[*] Takım lisansı edinmek için: https://ai.softably.tech\n")
             sys.exit(1)
         from astrix.cli.pr_bot import run_pr_bot
         sys.exit(run_pr_bot())
@@ -168,7 +219,7 @@ def main():
         collector = AstrixDatasetCollector()
         if args.ds_action == "stats" or not args.ds_action:
             stats = collector.get_statistics()
-            print("\n📊 ASTRIX FINE-TUNING DATASET STATISTICS")
+            print("\n📊 ASSAY FINE-TUNING DATASET STATISTICS")
             print("========================================")
             print(f"[*] Total Logged Correction Pairs: {stats['total_samples']}")
             print(f"[*] File Size: {stats['file_size_kb']} KB")
@@ -187,7 +238,7 @@ def main():
         if not AstrixLicenseManager.has_pro_access():
             print("\n[🔒 DEVELOPER PRO GEREKLİ / PRO REQUIRED]")
             print("[*] Otomatik Git Pre-Commit engelleme kancası Developer Pro lisansı gerektirir.")
-            print("[*] Lisansınızı aktif edin: astrix license activate <LISANS_ANAHTARI>\n")
+            print("[*] Lisansınızı aktif edin: assay license activate <LISANS_ANAHTARI>\n")
             sys.exit(1)
         git_dir = os.path.join(os.getcwd(), ".git")
         if not os.path.exists(git_dir):
@@ -199,10 +250,10 @@ def main():
         py_bin = sys.executable.replace("\\", "/")
         hook_content = (
             "#!/bin/sh\n"
-            "# Astrix AI Local Deterministic Pre-Commit Hook\n"
-            f'"{py_bin}" -m astrix.cli.main check .\n'
+            "# Softably Assay pre-commit hook\n"
+            f'"{py_bin}" -m astrix.cli.main check --staged .\n'
             "if [ $? -ne 0 ]; then\n"
-            "    echo '✘ ASTRIX CHECK FAILED: Commit aborted locally.'\n"
+            "    echo '✘ Assay check failed: commit blocked.'\n"
             "    exit 1\n"
             "fi\n"
         )
@@ -216,7 +267,7 @@ def main():
         sys.exit(0)
 
     elif args.command == "init":
-        config_path = os.path.join(os.getcwd(), ".astrixrc.json")
+        config_path = os.path.join(os.getcwd(), ".assayrc.json")
         default_config = {
             "version": "1.0",
             "provider": "ollama",
@@ -234,7 +285,7 @@ def main():
         }
         with open(config_path, "w", encoding="utf-8") as f:
             json.dump(default_config, f, indent=2)
-        print(f"[✔] Created Astrix configuration file: {config_path}")
+        print(f"[✔] Created Assay configuration file: {config_path}")
         sys.exit(0)
 
     elif args.command == "undo":
@@ -254,7 +305,7 @@ def main():
             print("[✔] Cleared all atomic snapshots.")
             sys.exit(0)
         snaps = manager.list_snapshots()
-        print(f"\n📸 ASTRIX ATOMIC SNAPSHOTS ({len(snaps)} total)")
+        print(f"\n📸 ASSAY SNAPSHOTS ({len(snaps)} total)")
         print("========================================")
         if not snaps:
             print("  (No snapshots recorded yet. Snapshots are created automatically before file mutations)")
@@ -269,7 +320,7 @@ def main():
         graph = AstrixDependencyGraph(root_dir=args.path)
         if args.impact:
             impacted = graph.analyze_impact(args.impact)
-            print(f"\n💥 ASTRIX BLAST-RADIUS IMPACT ANALYSIS for [{args.impact}]")
+            print(f"\n💥 ASSAY BLAST-RADIUS IMPACT ANALYSIS for [{args.impact}]")
             print("=========================================================")
             if not impacted:
                 print(f"[✔] Isolated module: No upstream files depend on '{args.impact}'. Safe to refactor!")
@@ -289,7 +340,7 @@ def main():
         else:
             issues = auditor.audit_workspace(args.path)
 
-        print(f"\n🔍 ASTRIX CODE HEALTH & PERFORMANCE AUDIT: [{args.path}]")
+        print(f"\n🔍 ASSAY CODE HEALTH & PERFORMANCE AUDIT: [{args.path}]")
         print("=========================================================")
         if not issues:
             print("[✔] 100% Clean! No O(N^2) loops, N+1 queries, async blocking calls, or SQL leaks found.")
@@ -306,12 +357,15 @@ def main():
                 print(f"   Fix: {i.suggested_fix}\n")
         sys.exit(0)
 
+    elif args.command == "roslyn":
+        sys.exit(run_roslyn_cmd(args))
+
     elif args.command == "license":
         from astrix.core.license_manager import AstrixLicenseManager
         if args.lic_action == "activate":
             res = AstrixLicenseManager.activate(args.key)
             if res.get("valid"):
-                print("\n[✔] ASTRIX LICENSE ACTIVATED SUCCESSFULLY!")
+                print("\n[✔] ASSAY LICENSE ACTIVATED SUCCESSFULLY!")
                 print("==========================================")
                 print(f"[*] Tier:         {res.get('tier')}")
                 print(f"[*] Expires At:   {res.get('expires_at')}")
@@ -329,10 +383,10 @@ def main():
         elif args.lic_action == "status" or not args.lic_action:
             lic = AstrixLicenseManager.get_active_license()
             if not lic:
-                print("\n[!] No active Astrix license found on this machine.")
-                print("    Run 'astrix license activate <KEY>' or acquire one at https://astrix.com.tr/pricing\n")
+                print("\n[!] No active Assay license found on this machine.")
+                print("    Run 'assay license activate <KEY>' or acquire one at https://ai.softably.tech\n")
                 sys.exit(1)
-            print("\n🛡️ ASTRIX ACTIVE LICENSE STATUS")
+            print("\n🛡️ ASSAY LICENSE STATUS")
             print("================================")
             print(f"[*] Tier:         {lic.get('tier')} (Active)")
             print(f"[*] License Key:  {lic.get('license_key')}")
@@ -370,12 +424,12 @@ def main():
             from server import run_server
         except ImportError:
             print(
-                "[!] 'astrix serve' is not available in this release: the API server module is not included.\n"
-                "    Use 'astrix check', 'astrix lsp' or the VS Code extension instead.",
+                "[!] 'assay serve' is not available in this release: the API server module is not included.\n"
+                "    Use 'assay check', 'assay lsp' or the VS Code extension instead.",
                 file=sys.stderr,
             )
             sys.exit(2)
-        print(f"[*] Starting Astrix Local API Server on port {args.port}...")
+        print(f"[*] Starting Assay local API server on port {args.port}...")
         run_server(port=args.port)
 
     elif args.command == "synthesize":
@@ -395,11 +449,15 @@ def main():
         provider = get_provider(args.provider, model_name=args.model, **kwargs)
 
         if args.consensus:
-            print("\n⚖️ Running Astrix Multi-LLM Compiler Consensus across models...")
-            arbiter = AstrixConsensusArbiter()
-            cand_p1 = provider
-            cand_p2 = get_provider("mock", model_name="fallback-astrix")
-            arbiter.providers = [cand_p1, cand_p2]
+            print("\n⚖️ Running Assay multi-model consensus across models...")
+            if not args.consensus_with:
+                print("[x] --consensus needs at least one other model: --consensus-with PROVIDER[:MODEL]")
+                sys.exit(2)
+            others = []
+            for spec in args.consensus_with:
+                prov_name, _, prov_model = spec.partition(":")
+                others.append(get_provider(prov_name, model_name=prov_model or None))
+            arbiter = AstrixConsensusArbiter(providers=[provider] + others)
             decision = arbiter.evaluate_candidates(args.prompt, language=args.language)
             print(f"[*] {decision.consensus_summary}")
             for ev in decision.evaluations:
@@ -433,13 +491,13 @@ def main():
                 if os.path.exists(args.output):
                     snap_mgr = AstrixSnapshotManager()
                     snap_id = snap_mgr.take_snapshot(args.output, description=f"AI Synthesis: {args.prompt[:30]}")
-                    print(f"[*] Created safety snapshot [{snap_id}]. Run 'astrix undo' to revert anytime.")
+                    print(f"[*] Created safety snapshot [{snap_id}]. Run 'assay undo' to revert anytime.")
                 with open(args.output, "w", encoding="utf-8") as f:
                     f.write(result.final_code)
                 print(f"[✔] Saved to: {os.path.abspath(args.output)}")
             sys.exit(0)
         else:
-            print(f"\n[✘] ASTRIX AI SAFETY BLOCKED OUTPUT!")
+            print("\n[✘] Assay blocked this code: it still fails the checks.")
             print(f"Reason: {result.failure_reason}")
             sys.exit(1)
 

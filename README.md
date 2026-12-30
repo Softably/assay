@@ -16,13 +16,33 @@ Astrix AI is an **early preview**. What exists today:
 | Area | Current state |
 | :--- | :--- |
 | Python | Real `ast` parsing plus undefined-name analysis |
-| C# | Lightweight pattern-based checks (brackets, common missing `using`, semicolons, undeclared names). **Not Roslyn yet.** |
+| C# | Real Roslyn compilation (Microsoft.CodeAnalysis 4.12, C# 13) against the .NET reference assemblies (+ ASP.NET Core when installed): syntax, binding, type and nullable diagnostics. Needs the .NET 8+ SDK and a one-time `astrix roslyn build`; without it, falls back to heuristic pattern checks and says so. |
 | TypeScript / JavaScript | Bracket balance only. **No SWC/tsc type checking yet.** |
 | MS SQL | `sys.sp_describe_first_result_set` against a reachable SQL Server; offline fallback otherwise |
 | Sandbox | Docker container (no network, read-only, capped CPU/memory). Refuses to run without a Docker daemon unless `ASTRIX_ALLOW_HOST_EXECUTION=1`. Included from 1.1.1. |
 | VS Code extension / LSP | Preview. LSP handles open/save; live edit diagnostics are not implemented yet. |
 
-Expect false positives and missed errors, especially outside Python.
+Expect false positives and missed errors in the heuristic checkers (TypeScript, the C# fallback).
+
+### Enabling the Roslyn C# compiler
+
+```bash
+astrix roslyn build    # one-time: builds the host into ~/.astrix/roslyn (needs .NET 8+ SDK and NuGet access)
+astrix roslyn status   # shows whether C# checks run on Roslyn or the fallback
+```
+
+Snippets are compiled as a library, or as a console app when they contain top-level statements. Nothing is emitted or executed. Options (environment variables):
+
+| Variable | Default | Meaning |
+| :--- | :--- | :--- |
+| `ASTRIX_CSHARP_ENGINE` | `auto` | `auto` (Roslyn, else fallback), `roslyn` (fail if unavailable), `pattern` |
+| `ASTRIX_CSHARP_IMPLICIT_USINGS` | `0` | Add the SDK's implicit global usings (`System`, `System.Linq`, ...) |
+| `ASTRIX_CSHARP_NULLABLE` | `enable` | `enable`, `warnings`, `annotations` or `disable` |
+| `ASTRIX_CSHARP_ASPNETCORE` | `1` | Reference the ASP.NET Core shared framework when installed |
+| `ASTRIX_CSHARP_REFERENCES` | | Extra reference DLLs, separated by the OS path separator |
+| `ASTRIX_ROSLYN_HOST` / `ASTRIX_ROSLYN_HOME` | | Explicit host DLL / build cache directory |
+
+Third-party NuGet packages are not resolved automatically: pass their DLLs via `ASTRIX_CSHARP_REFERENCES`, otherwise their types are reported as missing (CS0246).
 
 ---
 

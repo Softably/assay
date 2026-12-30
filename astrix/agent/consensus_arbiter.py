@@ -9,6 +9,7 @@ and crowning the candidate that compiles with 0 errors and optimal AST complexit
 from dataclasses import dataclass
 from typing import List, Dict, Any, Optional
 from astrix.agent.llm_provider import BaseLLMProvider, get_provider
+from astrix.compiler.base import DiagnosticSeverity
 from astrix.compiler.factory import CompilerEngineFactory
 from astrix.compiler.security_sentry import SecuritySentry
 from astrix.compiler.sandbox_runner import SandboxRunner
@@ -64,11 +65,11 @@ class AstrixConsensusArbiter:
             candidates.update(candidate_codes)
         else:
             for p in self.providers:
+                label = f"{p.__class__.__name__}:{p.model_name}"
                 try:
-                    generated = p.query(prompt)
-                    candidates[p.__class__.__name__] = generated
+                    candidates[label] = p.query(prompt)
                 except Exception as e:
-                    candidates[p.__class__.__name__] = f"# Error querying model: {str(e)}"
+                    candidates[label] = f"# Error querying model: {str(e)}"
 
         evaluations: List[CandidateEvaluation] = []
 
@@ -78,14 +79,14 @@ class AstrixConsensusArbiter:
             cleaned_code = self._strip_markdown(code, language)
 
             # Check 1: Security Sentry
-            sec_result = self.security_sentry.scan(cleaned_code, language)
-            security_passed = sec_result.is_safe
-            sec_violations = [v.rule_name for v in sec_result.violations]
+            sec_diags = self.security_sentry.scan(cleaned_code, language)
+            sec_violations = [d.code for d in sec_diags if d.severity == DiagnosticSeverity.ERROR]
+            security_passed = not sec_violations
 
             # Check 2: Deterministic Compiler
-            comp_res = compiler.compile(cleaned_code)
-            compiler_passed = comp_res.success
-            comp_errors = [e.message for e in comp_res.errors]
+            comp_res = compiler.compile_and_analyze(cleaned_code)
+            compiler_passed = comp_res.is_success
+            comp_errors = [d.message for d in comp_res.diagnostics if d.severity == DiagnosticSeverity.ERROR]
 
             # Check 3: Dynamic Sandbox Test (if Python)
             sandbox_passed = False
@@ -110,7 +111,7 @@ class AstrixConsensusArbiter:
                 # Reward conciseness / low AST token bloat
                 lines = len(cleaned_code.strip().splitlines())
                 score += max(0.0, 50.0 - (lines * 0.5))
-                reason = f"VERIFIED: 100% Type-Safe & Secure ({lines} lines, Sandbox={sandbox_passed})"
+                reason = f"Passed compiler and security checks ({lines} lines, sandbox={sandbox_passed})"
 
             evaluations.append(CandidateEvaluation(
                 provider_name=prov_name,
@@ -130,7 +131,7 @@ class AstrixConsensusArbiter:
             winner = max(valid_candidates, key=lambda x: x.fitness_score)
             summary = (
                 f"Consensus Winner: [{winner.provider_name}] "
-                f"(Score: {winner.fitness_score:.1f}) - Passed 100% Compiler & Security Checks."
+                f"(Score: {winner.fitness_score:.1f}) - passed the compiler and security checks."
             )
             winning_code = winner.code
         else:
@@ -147,6 +148,8 @@ class AstrixConsensusArbiter:
         )
 
     def _strip_markdown(self, raw: str, language: str) -> str:
-        import re
-        match = re.search(r"```(?:\w+)?\n([\s\S]*?)```", raw)
-        return match.group(1).strip() if match else raw.strip()
+        from astrix.agent.response_parser import parse_code_response
+        try:
+            return parse_code_response(raw).code.strip()
+        except ValueError:
+            return raw.strip()

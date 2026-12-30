@@ -3,15 +3,15 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "astrix-code"
+name = "softably-assay"
 dynamic = ["version"]
-description = "Local-First AST & Compiler-Backed Deterministic AI Code Infrastructure (Supported by NVIDIA Inception)"
+description = "Softably Assay: verify AI-written code locally with real compilers, a security scan and a repair loop"
 readme = "README.md"
 requires-python = ">=3.8"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [
-    { name = "Astrix AI Team", email = "info@astrix.com.tr" }
+    { name = "Softably" }
 ]
 keywords = ["compiler", "ast", "determinism", "code-generation", "roslyn", "security", "nvidia", "triton", "tensorrt", "ai-infrastructure"]
 classifiers = [
@@ -32,6 +32,13 @@ database = ["pyodbc>=5.0.0"]
 all = ["requests>=2.28.0", "rich>=13.0.0", "pyodbc>=5.0.0"]
 
 [project.scripts]
+assay = "astrix.cli.main:main"
+assay-check = "astrix.cli.main:run_check_cmd"
+assay-ci = "astrix.cli.ci_guard:run_ci_guard"
+assay-pr-bot = "astrix.cli.pr_bot:run_pr_bot"
+assay-lsp = "astrix.cli.lsp_server:run_lsp_server"
+assay-mcp = "astrix.mcp_server:main"
+# Eski adlar: mevcut kurulumlar ve betikler bozulmasın diye bir süre daha çalışır.
 astrix = "astrix.cli.main:main"
 astrix-code = "astrix.cli.main:main"
 astrix-check = "astrix.cli.main:run_check_cmd"
@@ -40,11 +47,15 @@ astrix-pr-bot = "astrix.cli.pr_bot:run_pr_bot"
 astrix-lsp = "astrix.cli.lsp_server:run_lsp_server"
 
 [project.urls]
-Homepage = "https://astrix.com.tr"
+Homepage = "https://ai.softably.tech"
+Documentation = "https://docs.softably.tech/en/assay"
 Source = "https://github.com/astrix-project/astrix-ai"
 
 [tool.setuptools.dynamic]
 version = { attr = "astrix.__version__" }
+
+[tool.setuptools.package-data]
+"astrix.compiler" = ["roslyn_host/*.cs", "roslyn_host/*.csproj"]
 
 [tool.setuptools.packages.find]
 include = ["astrix", "astrix.*"]

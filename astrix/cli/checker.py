@@ -1,15 +1,17 @@
 """
-Astrix AI - Local-First Codebase Checker Engine
+Softably Assay - Local-First Codebase Checker Engine
 
 Executes zero-latency in-memory AST and compiler inspections on local CPU
 across C#, Python, TypeScript, and SQL files in a directory or file path.
 Zero server calls, zero data leakage, $0 hosting cost.
 """
 
+import fnmatch
 import os
+import subprocess
 import sys
 import time
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Optional, Tuple
 
 from astrix import __version__
 from astrix.compiler.factory import CompilerEngineFactory
@@ -27,15 +29,67 @@ SUPPORTED_EXTENSIONS = {
 }
 
 
-def run_local_code_check(target_path: str, verbose: bool = False) -> Tuple[bool, int, int, List[Dict[str, Any]]]:
+IGNORE_FILE = ".assayignore"
+
+
+def load_ignore_patterns(root: str) -> List[str]:
+    """`.assayignore`: one glob per line (paths relative to the root, `/` separators, `#` comments).
+    A pattern ending in `/` skips that whole folder."""
+    path = os.path.join(root, IGNORE_FILE)
+    if not os.path.isfile(path):
+        return []
+    with open(path, "r", encoding="utf-8") as fh:
+        return [ln.strip() for ln in fh if ln.strip() and not ln.lstrip().startswith("#")]
+
+
+def is_ignored(rel_path: str, patterns: List[str]) -> bool:
+    rel = rel_path.replace(os.sep, "/")
+    while rel.startswith("./"):
+        rel = rel[2:]
+    for pat in patterns:
+        if pat.endswith("/"):
+            if rel.startswith(pat) or ("/" + pat) in ("/" + rel):
+                return True
+        elif fnmatch.fnmatch(rel, pat) or fnmatch.fnmatch(os.path.basename(rel), pat):
+            return True
+    return False
+
+
+def staged_files(root: str = ".") -> Optional[List[str]]:
+    """Files added, copied or modified in the git index (what the next commit will contain).
+    Returns None when this is not a git repository."""
+    try:
+        out = subprocess.run(
+            ["git", "diff", "--cached", "--name-only", "--diff-filter=ACM", "-z"],
+            cwd=root, capture_output=True, check=True,
+        ).stdout.decode("utf-8", errors="replace")
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [os.path.join(root, p) for p in out.split("\0") if p]
+
+
+def run_local_code_check(
+    target_path: str, verbose: bool = False, files: Optional[List[str]] = None
+) -> Tuple[bool, int, int, List[Dict[str, Any]]]:
     """
-    Scans file or folder recursively, executes local CPU compiler/AST analysis,
-    returns (is_all_clean, total_files_scanned, total_errors_found, report_results).
+    Scans file or folder recursively (or only `files`, e.g. the staged ones), executes local
+    compiler/AST analysis, returns (is_all_clean, total_files_scanned, total_errors_found, report_results).
+    Paths listed in `.assayignore` under target_path are skipped.
     """
     start_time = time.perf_counter()
     files_to_scan: List[Tuple[str, str]] = []
+    ignore = load_ignore_patterns(target_path if os.path.isdir(target_path) else os.path.dirname(target_path) or ".")
 
-    if os.path.isfile(target_path):
+    def keep(full_path: str) -> bool:
+        base = target_path if os.path.isdir(target_path) else os.path.dirname(target_path) or "."
+        return not is_ignored(os.path.relpath(full_path, base), ignore)
+
+    if files is not None:
+        for full_p in files:
+            ext = os.path.splitext(full_p)[1].lower()
+            if ext in SUPPORTED_EXTENSIONS and os.path.isfile(full_p) and keep(full_p):
+                files_to_scan.append((full_p, SUPPORTED_EXTENSIONS[ext]))
+    elif os.path.isfile(target_path):
         ext = os.path.splitext(target_path)[1].lower()
         if ext in SUPPORTED_EXTENSIONS:
             files_to_scan.append((target_path, SUPPORTED_EXTENSIONS[ext]))
@@ -47,7 +101,8 @@ def run_local_code_check(target_path: str, verbose: bool = False) -> Tuple[bool,
                 ext = os.path.splitext(file)[1].lower()
                 if ext in SUPPORTED_EXTENSIONS:
                     full_p = os.path.join(root, file)
-                    files_to_scan.append((full_p, SUPPORTED_EXTENSIONS[ext]))
+                    if keep(full_p):
+                        files_to_scan.append((full_p, SUPPORTED_EXTENSIONS[ext]))
 
     if not files_to_scan:
         print(f"[!] No supported code files found in: {target_path}")
@@ -57,10 +112,10 @@ def run_local_code_check(target_path: str, verbose: bool = False) -> Tuple[bool,
     total_errors = 0
     results: List[Dict[str, Any]] = []
 
-    print(f"\n⚡ ASTRIX LOCAL-FIRST COMPILER CHECKER v{__version__}")
+    print(f"\nSoftably Assay v{__version__} · local code check")
     print(f"================================================================================")
     print(f"[*] Target Path: {os.path.abspath(target_path)}")
-    print(f"[*] Files Queued: {total_scanned} files | Engine: Local CPU (0 Server Cost)\n")
+    print(f"[*] Files: {total_scanned} | Runs on this machine, no code leaves it\n")
 
     security_sentry = SecuritySentry()
     from astrix.core.license_manager import AstrixLicenseManager
@@ -72,7 +127,7 @@ def run_local_code_check(target_path: str, verbose: bool = False) -> Tuple[bool,
         # Free Community Tier gates: C# Roslyn and SQL Compiler checks require Developer Pro
         if lang in ("csharp", "sql") and not is_pro:
             print(f"  [🔒 PRO] {rel_path} ({lang.upper()}) → C# Roslyn & SQL derin denetimi Developer Pro lisansı gerektirir.")
-            print(f"           Aktifleştirmek için: astrix license activate <LISANS_ANAHTARI>")
+            print(f"           Aktifleştirmek için: assay license activate <LISANS_ANAHTARI>")
             results.append({
                 "file": rel_path,
                 "language": lang,
@@ -126,8 +181,8 @@ def run_local_code_check(target_path: str, verbose: bool = False) -> Tuple[bool,
 
     print(f"\n================================================================================")
     if total_errors == 0:
-        print(f"✔ ASTRIX CHECK PASSED: All {total_scanned} files verified clean ({elapsed_total:.1f}ms total).")
+        print(f"✔ Assay check passed: {total_scanned} file(s) clean ({elapsed_total:.1f} ms).")
         return True, total_scanned, 0, results
     else:
-        print(f"✘ ASTRIX CHECK FAILED: {total_errors} error(s) found across {total_scanned} files.")
+        print(f"✘ Assay check failed: {total_errors} error(s) in {total_scanned} file(s).")
         return False, total_scanned, total_errors, results

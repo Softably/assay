@@ -2,13 +2,14 @@
 Astrix AI - Layer 2 Python AST Compiler Engine
 
 Analyzes Python source code in-memory using standard `ast` parsing and a custom
-AST NodeVisitor for scope, symbol resolution, and undefined identifier detection.
+symbol-table pass (stdlib `symtable`) for scope resolution and undefined identifier detection.
 """
 
 import ast
 import builtins
+import symtable
 import time
-from typing import List, Set, Dict
+from typing import Dict, FrozenSet, List, Optional, Set
 from astrix.compiler.base import (
     BaseCompilerEngine,
     CompilationResult,
@@ -44,140 +45,221 @@ _MODULE_DUNDERS: Set[str] = {
 PYTHON_BUILTINS: Set[str] = set(dir(builtins)) | _EXTRA_PYTHON_NAMES | _MODULE_DUNDERS
 
 
-class PythonScopeVisitor(ast.NodeVisitor):
+_SCOPE_TABLE_NAMES = {
+    ast.Lambda: "lambda",
+    ast.GeneratorExp: "genexpr",
+    ast.ListComp: "listcomp",
+    ast.SetComp: "setcomp",
+    ast.DictComp: "dictcomp",
+}
+
+
+def _resolves_globally(sym: symtable.Symbol) -> bool:
+    # Some CPython versions report parameters/locals as both local and global; local wins.
+    return sym.is_global() and not sym.is_local() and not sym.is_free()
+
+
+_DYNAMIC_NAMESPACE_CALLS = {"globals", "vars", "exec"}
+
+
+def _has_dynamic_namespace(tree: ast.Module) -> bool:
+    """Module namespace cannot be known statically (star import, globals() writes, exec, ...)."""
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names):
+            return True
+        if isinstance(n, ast.Call):
+            f = n.func
+            if isinstance(f, ast.Name) and f.id in _DYNAMIC_NAMESPACE_CALLS:
+                if f.id != "vars" or not n.args:
+                    return True
+            if isinstance(f, ast.Attribute) and f.attr == "_convert_":
+                return True  # enum.IntEnum._convert_ injects members into module globals
+        if isinstance(n, ast.ClassDef):
+            for dec in n.decorator_list:
+                name = dec.attr if isinstance(dec, ast.Attribute) else getattr(dec, "id", None)
+                if name == "global_enum":
+                    return True  # enum.global_enum exports members as module globals
+    return False
+
+
+class PythonScopeVisitor:
     """
-    Traverses the Python AST to collect defined symbols and detect undefined references.
+    Detects names that are read but can never be resolved: not bound anywhere at module level,
+    not imported, not a builtin, and not local/free in the scope that reads them.
+
+    Scope resolution comes from Python's own compiler symbol table (`symtable`), so
+    comprehensions, lambdas, keyword-only/positional-only arguments, match/case captures,
+    walrus targets, `global`/`nonlocal` and forward references inside functions all resolve
+    exactly like CPython does. The AST is only used to report line/column positions.
+
+    Module-level code that reads a name before it is assigned is not reported (like pyflakes).
+    A star import, globals()/exec() use or Enum._convert_ makes the module namespace
+    unknowable, so undefined-name checks are skipped for that module.
     """
 
     def __init__(self, source_lines: List[str]):
         self.source_lines = source_lines
-        self.scopes: List[Set[str]] = [set(PYTHON_BUILTINS)]
         self.diagnostics: List[Diagnostic] = []
         self.ast_node_count = 0
+        self.star_import = False
+        self._undefined: Set[str] = set()
+        self._used_children: Dict[int, Set[int]] = {}
 
-    def push_scope(self):
-        self.scopes.append(set())
+    # -- symbol table pass -------------------------------------------------
+    def _collect(self, code: str, tree: ast.Module) -> Optional[symtable.SymbolTable]:
+        try:
+            module = symtable.symtable(code, "<astrix_in_memory_python>", "exec")
+        except SyntaxError:
+            return None
 
-    def pop_scope(self):
-        if len(self.scopes) > 1:
-            self.scopes.pop()
+        bound: Set[str] = set(PYTHON_BUILTINS)
+        referenced: Set[str] = set()
+        # Walrus targets bind in the enclosing (non-comprehension) scope. Since Python 3.12
+        # comprehensions are inlined and symtable does not always mark those as assigned.
+        bound.update(
+            n.target.id for n in ast.walk(tree)
+            if isinstance(n, ast.NamedExpr) and isinstance(n.target, ast.Name)
+        )
 
-    def add_symbol(self, name: str):
-        self.scopes[-1].add(name)
+        def walk(table: symtable.SymbolTable, is_module: bool) -> None:
+            for sym in table.get_symbols():
+                name = sym.get_name()
+                if is_module:
+                    if sym.is_assigned() or sym.is_imported() or sym.is_namespace():
+                        bound.add(name)
+                    if sym.is_referenced():
+                        referenced.add(name)
+                elif _resolves_globally(sym):
+                    # `global x; x = ...` inside a function binds a module-level name.
+                    if sym.is_assigned() or sym.is_imported() or sym.is_namespace():
+                        bound.add(name)
+                    if sym.is_referenced():
+                        referenced.add(name)
+            for child in table.get_children():
+                walk(child, False)
 
-    def is_symbol_defined(self, name: str) -> bool:
-        return any(name in scope for scope in reversed(self.scopes))
+        walk(module, True)
+        self._undefined = referenced - bound
+        return module
 
-    def generic_visit(self, node):
+    # -- AST position pass ---------------------------------------------------
+    def _child_table(self, table: symtable.SymbolTable, name: str, lineno: int) -> Optional[symtable.SymbolTable]:
+        used = self._used_children.setdefault(id(table), set())
+        candidates = [
+            (i, c) for i, c in enumerate(table.get_children())
+            if i not in used and c.get_name() == name
+        ]
+        if not candidates:
+            return None  # e.g. comprehensions inlined into the parent scope (Python 3.12+)
+        i, child = next(((i, c) for i, c in candidates if c.get_lineno() == lineno), candidates[0])
+        used.add(i)
+        return child
+
+    def _report(self, node: ast.Name) -> None:
+        line_idx = node.lineno - 1
+        source_line = self.source_lines[line_idx] if 0 <= line_idx < len(self.source_lines) else ""
+        self.diagnostics.append(
+            Diagnostic(
+                line=node.lineno,
+                column=node.col_offset,
+                code="PY_UNDEFINED_SYMBOL",
+                message=f"Undefined symbol or variable '{node.id}' referenced without declaration or import.",
+                severity=DiagnosticSeverity.ERROR,
+                source_line=source_line,
+            )
+        )
+
+    def _visit_all(self, nodes, table, local: FrozenSet[str] = frozenset()) -> None:
+        for n in nodes:
+            if n is not None:
+                self._visit(n, table, local)
+
+    def _visit_arguments(self, args: ast.arguments, table, local: FrozenSet[str]) -> None:
+        # Defaults and annotations are evaluated in the enclosing scope.
+        self._visit_all(args.defaults, table, local)
+        self._visit_all(args.kw_defaults, table, local)
+        every = list(getattr(args, "posonlyargs", [])) + args.args + args.kwonlyargs
+        every += [a for a in (args.vararg, args.kwarg) if a is not None]
+        self._visit_all([a.annotation for a in every], table, local)
+
+    def _visit(self, node: ast.AST, table: symtable.SymbolTable, local: FrozenSet[str] = frozenset()) -> None:
+        """`local` holds comprehension variables of inlined comprehensions (no own symtable)."""
         self.ast_node_count += 1
-        super().generic_visit(node)
 
-    def visit_Import(self, node: ast.Import):
-        self.ast_node_count += 1
-        for alias in node.names:
-            imported_name = alias.asname if alias.asname else alias.name.split('.')[0]
-            self.add_symbol(imported_name)
-        self.generic_visit(node)
+        if isinstance(node, ast.Name):
+            if (isinstance(node.ctx, ast.Load) and node.id in self._undefined
+                    and node.id not in local and not self.star_import):
+                try:
+                    sym = table.lookup(node.id)
+                    is_global = table.get_type() == "module" or _resolves_globally(sym)
+                except KeyError:
+                    is_global = True
+                if is_global:
+                    self._report(node)
+            return
 
-    def visit_ImportFrom(self, node: ast.ImportFrom):
-        self.ast_node_count += 1
-        for alias in node.names:
-            if alias.name == "*":
-                # Star imports introduce unknown names into scope
-                pass
-            else:
-                imported_name = alias.asname if alias.asname else alias.name
-                self.add_symbol(imported_name)
-        self.generic_visit(node)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            self._visit_all(node.decorator_list, table, local)
+            self._visit_arguments(node.args, table, local)
+            self._visit_all([node.returns], table, local)
+            inner = self._child_table(table, node.name, node.lineno)
+            self._visit_all(node.body, inner or table, frozenset() if inner else local)
+            return
 
-    def visit_FunctionDef(self, node: ast.FunctionDef):
-        self.ast_node_count += 1
-        self.add_symbol(node.name)
-        self.push_scope()
-        
-        # Add function arguments to current scope
-        for arg in node.args.args:
-            self.add_symbol(arg.arg)
-        if node.args.vararg:
-            self.add_symbol(node.args.vararg.arg)
-        if node.args.kwarg:
-            self.add_symbol(node.args.kwarg.arg)
+        if isinstance(node, ast.ClassDef):
+            self._visit_all(node.decorator_list, table, local)
+            self._visit_all(node.bases, table, local)
+            self._visit_all([k.value for k in node.keywords], table, local)
+            inner = self._child_table(table, node.name, node.lineno)
+            self._visit_all(node.body, inner or table, frozenset() if inner else local)
+            return
 
-        self.generic_visit(node)
-        self.pop_scope()
+        if isinstance(node, ast.Lambda):
+            self._visit_arguments(node.args, table, local)
+            inner = self._child_table(table, "lambda", node.lineno)
+            self._visit(node.body, inner or table, frozenset() if inner else local)
+            return
 
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef):
-        self.visit_FunctionDef(node)  # type: ignore
-
-    def visit_Lambda(self, node: ast.Lambda):
-        self.ast_node_count += 1
-        self.push_scope()
-        for arg in node.args.args:
-            self.add_symbol(arg.arg)
-        if node.args.vararg:
-            self.add_symbol(node.args.vararg.arg)
-        if node.args.kwarg:
-            self.add_symbol(node.args.kwarg.arg)
-        self.generic_visit(node)
-        self.pop_scope()
-
-
-    def visit_ClassDef(self, node: ast.ClassDef):
-        self.ast_node_count += 1
-        self.add_symbol(node.name)
-        self.push_scope()
-        self.add_symbol("self")
-        self.add_symbol("cls")
-        self.generic_visit(node)
-        self.pop_scope()
-
-    def visit_ExceptHandler(self, node: ast.ExceptHandler):
-        self.ast_node_count += 1
-        if node.name:
-            self.add_symbol(node.name)
-        if node.type:
-            # Catch exceptions like Exception, ValueError, SyntaxError
-            if isinstance(node.type, ast.Name):
-                self.add_symbol(node.type.id)
-        self.generic_visit(node)
-
-    def visit_ListComp(self, node: ast.ListComp):
-        self.ast_node_count += 1
-        self.push_scope()
-        for gen in node.generators:
-            if isinstance(gen.target, ast.Name):
-                self.add_symbol(gen.target.id)
-        self.generic_visit(node)
-        self.pop_scope()
-
-    def visit_SetComp(self, node: ast.SetComp):
-        self.visit_ListComp(node)  # type: ignore
-
-    def visit_DictComp(self, node: ast.DictComp):
-        self.visit_ListComp(node)  # type: ignore
-
-    def visit_GeneratorExp(self, node: ast.GeneratorExp):
-        self.visit_ListComp(node)  # type: ignore
-
-    def visit_Name(self, node: ast.Name):
-        self.ast_node_count += 1
-        if isinstance(node.ctx, ast.Store):
-            self.add_symbol(node.id)
-        elif isinstance(node.ctx, ast.Load):
-            if not self.is_symbol_defined(node.id):
-                line_idx = node.lineno - 1
-                source_line = self.source_lines[line_idx] if 0 <= line_idx < len(self.source_lines) else ""
-                self.diagnostics.append(
-                    Diagnostic(
-                        line=node.lineno,
-                        column=node.col_offset,
-                        code="PY_UNDEFINED_SYMBOL",
-                        message=f"Undefined symbol or variable '{node.id}' referenced without declaration or import.",
-                        severity=DiagnosticSeverity.ERROR,
-                        source_line=source_line
-                    )
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            # The first iterable is evaluated in the enclosing scope.
+            self._visit(node.generators[0].iter, table, local)
+            inner = self._child_table(table, _SCOPE_TABLE_NAMES[type(node)], node.lineno)
+            if inner is None:
+                inner_table = table
+                inner_local = local | frozenset(
+                    n.id for g in node.generators for n in ast.walk(g.target) if isinstance(n, ast.Name)
                 )
-        self.generic_visit(node)
+            else:
+                inner_table, inner_local = inner, frozenset()
+            for i, gen in enumerate(node.generators):
+                self._visit(gen.target, inner_table, inner_local)
+                if i > 0:
+                    self._visit(gen.iter, inner_table, inner_local)
+                self._visit_all(gen.ifs, inner_table, inner_local)
+            if isinstance(node, ast.DictComp):
+                self._visit_all([node.key, node.value], inner_table, inner_local)
+            else:
+                self._visit(node.elt, inner_table, inner_local)
+            return
+
+        for child in ast.iter_child_nodes(node):
+            self._visit(child, table, local)
+
+    def analyze(self, code: str, tree: ast.Module) -> None:
+        self.star_import = _has_dynamic_namespace(tree)
+        module = self._collect(code, tree)
+        if module is None:
+            return
+        self._visit(tree, module)
+        if self.star_import:
+            self.diagnostics.append(
+                Diagnostic(
+                    line=0, column=0, code="PY_DYNAMIC_NAMESPACE",
+                    message="Star import or dynamic globals() / exec() at module level: "
+                            "undefined-name checks were skipped for this module.",
+                    severity=DiagnosticSeverity.INFO,
+                )
+            )
 
 
 class PythonCompilerEngine(BaseCompilerEngine):
@@ -221,7 +303,7 @@ class PythonCompilerEngine(BaseCompilerEngine):
 
         # Step 2: AST Scope and Symbol Analysis
         visitor = PythonScopeVisitor(source_lines)
-        visitor.visit(tree)
+        visitor.analyze(code, tree)
         diagnostics.extend(visitor.diagnostics)
 
         elapsed_ms = (time.perf_counter() - start_time) * 1000
