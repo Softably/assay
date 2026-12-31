@@ -14,6 +14,7 @@
 
 ### Changed
 - SQL engine rewritten: checks run per statement and ignore strings and comments (a `'('` inside a string, `JOIN ... USING`, or an ON on the next line no longer give false errors; a DELETE without WHERE is no longer hidden by a WHERE in another statement). New SQL005 for a comma before FROM/WHERE.
+- Sandbox: container start-up time is no longer charged to the code's time limit (a cold first container could time out clean code).
 - The live SQL Server check is opt-in (`ASSAY_SQL_CONNECTION`). Before, it connected to `.\SQLEXPRESS` / `AstrixDB` on its own whenever pyodbc was installed.
 
 ## 1.4.0 — 2026-12-31

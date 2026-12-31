@@ -36,6 +36,9 @@ NODE_SANDBOX_IMAGE = "node:20.18.0-alpine3.20"
 # Image pulls happen before the execution timer starts so a cold image cache is
 # not mistaken for an infinite loop in the user's code.
 _IMAGE_PULL_TIMEOUT_SECONDS = 300.0
+# Starting a container (first one on a fresh machine or CI runner especially) can take several
+# seconds; that time is added to the code's own time limit instead of being charged to it.
+_CONTAINER_START_GRACE_SECONDS = 10.0
 _DOCKER_PROBE_TIMEOUT_SECONDS = 10.0
 
 _docker_status_cache: Optional[Tuple[Optional[str], str]] = None
@@ -268,7 +271,7 @@ class SandboxRunner:
                     stderr=subprocess.PIPE,
                     text=True
                 )
-                stdout, stderr = process.communicate(timeout=self.timeout_seconds)
+                stdout, stderr = process.communicate(timeout=self.timeout_seconds + _CONTAINER_START_GRACE_SECONDS)
                 duration_ms = (time.perf_counter() - start_time) * 1000
                 success = (process.returncode == 0)
                 return SandboxExecutionResult(
@@ -418,7 +421,7 @@ class SandboxRunner:
                     stderr=subprocess.PIPE,
                     text=True
                 )
-                stdout, stderr = process.communicate(timeout=self.timeout_seconds)
+                stdout, stderr = process.communicate(timeout=self.timeout_seconds + _CONTAINER_START_GRACE_SECONDS)
                 duration_ms = (time.perf_counter() - start_time) * 1000
                 success = (process.returncode == 0)
                 return SandboxExecutionResult(
