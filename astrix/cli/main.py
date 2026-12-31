@@ -91,6 +91,10 @@ def main():
     check_parser.add_argument("path", type=str, nargs="?", default=".", help="Path to file or directory to scan")
     check_parser.add_argument("-v", "--verbose", action="store_true", help="Verbose logs")
     check_parser.add_argument("--staged", action="store_true", help="Check only the files staged for the next git commit")
+    check_parser.add_argument("--format", choices=["text", "json", "sarif"], default="text", help="Output format (json/sarif go to --output, or stdout)")
+    check_parser.add_argument("-o", "--output", default=None, help="File for --format json/sarif (default: stdout)")
+    check_parser.add_argument("--audit", default=None, metavar="FILE", help="Also write an audit record (file hashes, engines, policy, git commit); .md for Markdown, else JSON")
+    check_parser.add_argument("--policy", default=None, metavar="FILE", help="Policy file (default: nearest .assay.toml or [tool.assay] in pyproject.toml)")
 
     # Command 2: assay synthesize
     syn_parser = subparsers.add_parser("synthesize", help="Synthesize clean code via local AI determinism loop")
@@ -196,8 +200,27 @@ def main():
             if not files:
                 print("[*] No staged files to check.")
                 sys.exit(0)
-        is_clean, scanned, errors, _ = run_local_code_check(args.path, verbose=args.verbose, files=files)
-        sys.exit(0 if is_clean else 1)
+        from astrix.cli.checker import run_check
+        from astrix.core import report as report_mod
+        from astrix.core.policy import PolicyError
+        import contextlib
+        machine_to_stdout = args.format != "text" and args.output in (None, "-")
+        try:
+            # json/sarif on stdout: the progress lines go to stderr so stdout stays valid JSON.
+            with contextlib.redirect_stdout(sys.stderr) if machine_to_stdout else contextlib.nullcontext():
+                rep = run_check(args.path, verbose=args.verbose, files=files, policy_path=args.policy)
+        except PolicyError as exc:
+            print(f"[x] Policy error: {exc}")
+            sys.exit(2)
+        if args.format == "json":
+            report_mod.write(report_mod.to_json(rep), args.output)
+        elif args.format == "sarif":
+            report_mod.write(report_mod.to_sarif(rep), args.output)
+        if args.audit:
+            audit = report_mod.to_audit(rep)
+            report_mod.write(report_mod.to_markdown(audit) if args.audit.lower().endswith(".md") else audit, args.audit)
+            print(f"[*] Audit written: {args.audit}", file=sys.stderr if machine_to_stdout else sys.stdout)
+        sys.exit(0 if rep.passed else 1)
 
     elif args.command == "lsp":
         from astrix.core.license_manager import AstrixLicenseManager

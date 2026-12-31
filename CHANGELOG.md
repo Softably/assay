@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Team policy:** `.assay.toml` (or `[tool.assay]` in `pyproject.toml`) sets `fail_on`, `max_warnings`, `ignore` and per-rule levels (`off` / `warning` / `error`, globs allowed). Followed by `assay check`, the hook, the Action and the MCP tools. `--policy FILE` picks a file explicitly.
+- **Reports:** `assay check --format json|sarif [-o FILE]` (SARIF 2.1.0 for GitHub code scanning) and `--audit FILE` (tool version, git commit, policy hash, engine per file, SHA-256 per file, findings, content hash; `.md` for Markdown).
+- GitHub Action inputs `sarif` and `audit`.
+
 ## 1.2.0 — 2026-12-31
 
 First release as **Softably Assay** (`pip install softably-assay`). The old `astrix*` commands and `ASTRIX_*` variables still work.

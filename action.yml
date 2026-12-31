@@ -14,6 +14,14 @@ inputs:
     description: 'Fail the pipeline on compiler warnings'
     required: false
     default: 'false'
+  sarif:
+    description: 'Write a SARIF file (for GitHub code scanning) to this path, e.g. assay.sarif'
+    required: false
+    default: ''
+  audit:
+    description: 'Write an audit record to this path (.md for Markdown, otherwise JSON)'
+    required: false
+    default: ''
   pr-review:
     description: 'Post the check and security results as a pull request comment'
     required: false
@@ -35,8 +43,15 @@ runs:
 
     - name: Run Assay check
       shell: bash
+      env:
+        ASSAY_PATH: ${{ inputs.path }}
+        ASSAY_SARIF: ${{ inputs.sarif }}
+        ASSAY_AUDIT: ${{ inputs.audit }}
       run: |
-        assay check "${{ inputs.path }}"
+        args=("$ASSAY_PATH")
+        if [ -n "$ASSAY_SARIF" ]; then args+=(--format sarif --output "$ASSAY_SARIF"); fi
+        if [ -n "$ASSAY_AUDIT" ]; then args+=(--audit "$ASSAY_AUDIT"); fi
+        assay check "${args[@]}"
 
     - name: Run Assay PR review
       if: github.event_name == 'pull_request' && inputs.pr-review == 'true'

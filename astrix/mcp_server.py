@@ -135,6 +135,9 @@ def _verify(code: str, language: str, file_name: Optional[str] = None, scan_secr
     diags = list(result.diagnostics)
     if scan_secrets:
         diags.extend(SecuritySentry().scan(code, language))
+    if file_path:  # the project's .assay.toml decides which rules count
+        from astrix.core import policy as policy_mod
+        diags = policy_mod.load(file_path).apply(diags)
     errors = [d for d in diags if d.severity == DiagnosticSeverity.ERROR]
     return {
         "file": file_name or f"snippet.{language}",

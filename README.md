@@ -89,6 +89,30 @@ assay lsp                     # language server (preview) for editors
 
 Skip files with a `.assayignore` file in the repo root (one glob per line, `#` for comments).
 
+### Team policy (`.assay.toml`)
+
+Put the rules your team agrees on in `.assay.toml` at the repo root (or `[tool.assay]` in `pyproject.toml`). `assay check`, the hook, the Action and the MCP tools all follow it.
+
+```toml
+fail_on = "error"          # "error" (default), "warning", or "never" (report only)
+max_warnings = 50          # optional: fail when there are more warnings than this
+ignore = ["generated/", "*.Designer.cs"]
+
+[rules]                    # per rule code; globs work
+CS8618 = "off"             # "off", "warning" or "error"
+"SEC*" = "warning"
+```
+
+### Reports: JSON, SARIF and audit
+
+```bash
+assay check . --format json -o assay.json      # every file and finding
+assay check . --format sarif -o assay.sarif    # GitHub code scanning, IDE SARIF viewers
+assay check . --audit audit.json               # audit record (use audit.md for Markdown)
+```
+
+The **audit record** says exactly what was checked: tool version, time, git commit (and whether there were uncommitted changes), the policy and its SHA-256, which engine checked each file (for C#: `roslyn` or `pattern`), a SHA-256 of every file, every finding, and a content hash over all files. Keep it with a release or attach it to a PR.
+
 ### GitHub Action
 
 ```yaml
@@ -101,6 +125,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astrix-project/astrix-ai@main   # pin a commit SHA for stability
+```
+
+To see the findings in GitHub's **Security → Code scanning** tab, write SARIF and upload it:
+
+```yaml
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astrix-project/astrix-ai@main
+        with:
+          sarif: assay.sarif
+          audit: assay-audit.md
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()            # upload even when the check fails
+        with:
+          sarif_file: assay.sarif
 ```
 
 ### Docker
