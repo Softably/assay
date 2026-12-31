@@ -4,7 +4,7 @@
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![Status](https://img.shields.io/badge/status-beta-orange.svg)](#what-it-checks-today)
 
-<!-- mcp-name: io.github.softably/assay -->
+<!-- mcp-name: io.github.Softably/assay -->
 
 **Softably Assay checks AI-written code on your own machine before it is saved.** It compiles C# with the real Roslyn compiler, runs the type checkers and compilers you already have (mypy or pyright, tsc, cargo or rustc, go), scans for leaked secrets and dangerous calls, and hands the errors back to the AI so it can fix them. No code leaves your computer.
 
