@@ -1,5 +1,5 @@
 import unittest
-from astrix.compiler.security_sentry import SecuritySentry, is_test_path
+from assay.compiler.security_sentry import SecuritySentry, is_test_path
 
 
 class TestSecuritySentry(unittest.TestCase):
@@ -48,7 +48,7 @@ class TestIsTestPath(unittest.TestCase):
             self.assertTrue(is_test_path(path), path)
 
     def test_regular_sources_are_scanned(self):
-        for path in ("src/app.py", "latest.py", "contest/score.py", "astrix/cli/main.py"):
+        for path in ("src/app.py", "latest.py", "contest/score.py", "assay/cli/main.py"):
             self.assertFalse(is_test_path(path), path)
 
 if __name__ == "__main__":

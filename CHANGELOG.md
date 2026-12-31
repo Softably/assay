@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 — 2026-12-31
+
+### Changed (breaking)
+The old Astrix names are gone; everything is called Assay now. Nothing keeps the old names working.
+- Python package `astrix` is now `assay` (`import assay`, `python -m assay.cli.main`). Classes are `Assay*` (`AssayConfig`, `AssayLicenseManager`, ...).
+- Commands: only the `assay*` commands remain (`assay`, `assay-check`, `assay-ci`, `assay-pr-bot`, `assay-lsp`, `assay-mcp`, `softably-assay`); `astrix`, `astrix-code`, `astrix-check`, `astrix-ci`, `astrix-pr-bot` and `astrix-lsp` are removed.
+- Environment variables: only `ASSAY_*` is read (`ASTRIX_*` is ignored).
+- Diagnostic codes `ASTRIX_ROSLYN_*` and `ASTRIX_REFERENCE_NOT_FOUND` are now `ASSAY_*`; update `.assay.toml` rules that name them.
+- Files: the Roslyn host builds into `~/.assay/roslyn` as `Assay.Roslyn.dll` (run `assay roslyn build` once after upgrading); license at `~/.assay/license.json` (activate again); snapshots in `.assay/snapshots/`; dataset `assay_dataset.jsonl`; inline exemption `# assay-ignore`.
+- A git pre-commit hook installed by an older version calls `python -m astrix.cli.main` and stops working: run `assay install-hooks` again.
+- NeMo Guardrails actions are `assay_verify_code`, `assay_security_sentry`, `assay_deterministic_guardrail_pipeline`.
+- The VS Code extension needs softably-assay 1.4.0 or newer.
+
 ## 1.3.1 — 2026-12-31
 
 ### Fixed

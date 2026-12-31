@@ -3,7 +3,7 @@ import shutil
 
 import pytest
 
-from astrix.compiler import csharp_project as cp
+from assay.compiler import csharp_project as cp
 
 
 CSPROJ = """<Project Sdk="Microsoft.NET.Sdk.Web">
@@ -94,13 +94,13 @@ def test_no_project_and_opt_out(tmp_path, monkeypatch):
 
 
 def _roslyn_ready():
-    from astrix.compiler.roslyn_client import find_dotnet, locate_host
+    from assay.compiler.roslyn_client import find_dotnet, locate_host
     return bool(find_dotnet() and locate_host())
 
 
 @pytest.mark.skipif(not _roslyn_ready(), reason="Roslyn host not built")
 def test_project_mode_resolves_other_files(tmp_path, monkeypatch):
-    from astrix.compiler.csharp_engine import RoslynCSharpEngine
+    from assay.compiler.csharp_engine import RoslynCSharpEngine
 
     monkeypatch.setenv("ASSAY_CSHARP_RESTORE", "never")
     cp._cache.clear()

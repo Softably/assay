@@ -5,8 +5,8 @@ import sys
 import tempfile
 import unittest
 
-from astrix.env import env
-from astrix.mcp_server import TOOLS, tool_check_path, tool_verify_code
+from assay.env import env
+from assay.mcp_server import TOOLS, tool_check_path, tool_verify_code
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def rpc(messages):
     """Sunucuyu ayrı süreçte başlatıp satır satır JSON-RPC konuşur."""
     proc = subprocess.run(
-        [sys.executable, "-m", "astrix.mcp_server"],
+        [sys.executable, "-m", "assay.mcp_server"],
         input="\n".join(json.dumps(m) for m in messages) + "\n",
         capture_output=True,
         text=True,
@@ -87,14 +87,13 @@ class McpToolTests(unittest.TestCase):
             self.assertEqual(tool["inputSchema"]["type"], "object")
 
 
-class EnvAliasTests(unittest.TestCase):
-    def test_new_name_wins_and_old_name_still_works(self):
+class EnvTests(unittest.TestCase):
+    def test_reads_assay_prefix(self):
         from unittest import mock
 
-        with mock.patch.dict(os.environ, {"ASTRIX_DEMO_FLAG": "old"}, clear=False):
-            self.assertEqual(env("DEMO_FLAG"), "old")
-            with mock.patch.dict(os.environ, {"ASSAY_DEMO_FLAG": "new"}):
-                self.assertEqual(env("DEMO_FLAG"), "new")
+        with mock.patch.dict(os.environ, {"ASSAY_DEMO_FLAG": "new", "ASTRIX_DEMO_FLAG_OLD": "old"}):
+            self.assertEqual(env("DEMO_FLAG"), "new")
+            self.assertIsNone(env("DEMO_FLAG_OLD"))
         self.assertEqual(env("DEMO_FLAG_UNSET", "dflt"), "dflt")
 
 

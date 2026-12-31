@@ -1,0 +1,41 @@
+name: Softably Assay Pull Request Reviewer Bot
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  assay-pr-review:
+    name: Assay Deterministic PR Gatekeeper
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Softably Assay Engine
+        run: |
+          python -m pip install --upgrade pip
+          pip install .  # this checkout, not the published PyPI release
+
+      - name: Set up .NET (for the Roslyn C# compiler)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build the Roslyn C# host
+        run: assay roslyn build
+
+      - name: Run Assay Deterministic PR Reviewer Bot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          assay-pr-bot

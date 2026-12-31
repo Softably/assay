@@ -36,21 +36,14 @@ database = ["pyodbc>=5.0.0"]
 all = ["requests>=2.28.0", "rich>=13.0.0", "pyodbc>=5.0.0"]
 
 [project.scripts]
-assay = "astrix.cli.main:main"
-assay-check = "astrix.cli.main:run_check_cmd"
-assay-ci = "astrix.cli.ci_guard:run_ci_guard"
-assay-pr-bot = "astrix.cli.pr_bot:run_pr_bot"
-assay-lsp = "astrix.cli.lsp_server:run_lsp_server"
-assay-mcp = "astrix.mcp_server:main"
+assay = "assay.cli.main:main"
+assay-check = "assay.cli.main:run_check_cmd"
+assay-ci = "assay.cli.ci_guard:run_ci_guard"
+assay-pr-bot = "assay.cli.pr_bot:run_pr_bot"
+assay-lsp = "assay.cli.lsp_server:run_lsp_server"
+assay-mcp = "assay.mcp_server:main"
 # Paket adıyla aynı: `uvx softably-assay` (MCP kayıt defterindeki istemciler böyle çalıştırır) MCP sunucusunu açar.
-softably-assay = "astrix.mcp_server:main"
-# Eski adlar: mevcut kurulumlar ve betikler bozulmasın diye bir süre daha çalışır.
-astrix = "astrix.cli.main:main"
-astrix-code = "astrix.cli.main:main"
-astrix-check = "astrix.cli.main:run_check_cmd"
-astrix-ci = "astrix.cli.ci_guard:run_ci_guard"
-astrix-pr-bot = "astrix.cli.pr_bot:run_pr_bot"
-astrix-lsp = "astrix.cli.lsp_server:run_lsp_server"
+softably-assay = "assay.mcp_server:main"
 
 [project.urls]
 Homepage = "https://ai.softably.tech"
@@ -59,14 +52,10 @@ Source = "https://github.com/softably/assay"
 Issues = "https://github.com/softably/assay/issues"
 
 [tool.setuptools.dynamic]
-version = { attr = "astrix.__version__" }
+version = { attr = "assay.__version__" }
 
 [tool.setuptools.package-data]
-"astrix.compiler" = ["roslyn_host/*.cs", "roslyn_host/*.csproj"]
+"assay.compiler" = ["roslyn_host/*.cs", "roslyn_host/*.csproj"]
 
 [tool.setuptools.packages.find]
-include = ["astrix", "astrix.*"]
-exclude = [
-    "astrix.public*", "astrix.src*", "astrix.storage*", "astrix.vendor*",
-    "astrix.cloud*", "astrix.benchmarks*", "astrix.tests*", "astrix.migrations*",
-]
+include = ["assay", "assay.*"]

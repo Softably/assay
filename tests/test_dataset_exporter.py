@@ -1,7 +1,7 @@
 import unittest
 import os
 import tempfile
-from astrix.core.dataset_collector import AstrixDatasetCollector
+from assay.core.dataset_collector import AssayDatasetCollector
 
 
 class TestDatasetExporter(unittest.TestCase):
@@ -9,7 +9,7 @@ class TestDatasetExporter(unittest.TestCase):
     def setUp(self):
         self.tmp_fd, self.tmp_path = tempfile.mkstemp(suffix=".jsonl")
         os.close(self.tmp_fd)
-        self.collector = AstrixDatasetCollector(dataset_path=self.tmp_path)
+        self.collector = AssayDatasetCollector(dataset_path=self.tmp_path)
 
     def tearDown(self):
         if os.path.exists(self.tmp_path):
@@ -46,11 +46,11 @@ class TestDatasetExporter(unittest.TestCase):
 class TestScrubSecrets(unittest.TestCase):
 
     def test_plain_text_is_unchanged(self):
-        from astrix.core.dataset_collector import scrub_secrets
+        from assay.core.dataset_collector import scrub_secrets
         self.assertEqual(scrub_secrets("def helper(): return 42"), "def helper(): return 42")
 
     def test_known_secret_shapes_are_redacted(self):
-        from astrix.core.dataset_collector import scrub_secrets
+        from assay.core.dataset_collector import scrub_secrets
         samples = [
             'api_key = "abcdef123456"',
             'OpenAI(api_key="sk-abcdefghijklmnopqrstuvwxyz12")',

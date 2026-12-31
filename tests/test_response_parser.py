@@ -1,9 +1,9 @@
 import json
 import unittest
 
-from astrix.agent.generator import AstrixCodeGenerator
-from astrix.agent.llm_provider import MockLLMProvider
-from astrix.agent.response_parser import parse_code_response
+from assay.agent.generator import AssayCodeGenerator
+from assay.agent.llm_provider import MockLLMProvider
+from assay.agent.response_parser import parse_code_response
 
 CSHARP = '''using System;
 
@@ -75,7 +75,7 @@ class TestGeneratorUsesParser(unittest.TestCase):
             return f"File: Greeter.cs\n```csharp\n{CSHARP}\n```"
 
     def test_generator_reads_fence(self):
-        gen = AstrixCodeGenerator(self.FenceProvider())
+        gen = AssayCodeGenerator(self.FenceProvider())
         out = gen.generate_initial("greeter", "csharp")
         self.assertEqual((out.file_name, out.language, out.code), ("Greeter.cs", "csharp", CSHARP))
 
@@ -83,12 +83,12 @@ class TestGeneratorUsesParser(unittest.TestCase):
         class NoName(MockLLMProvider):
             def generate(self, system_prompt, prompt):
                 return "```\nx = 1\n```"
-        out = AstrixCodeGenerator(NoName()).generate_initial("x", "python")
+        out = AssayCodeGenerator(NoName()).generate_initial("x", "python")
         self.assertEqual((out.file_name, out.language), ("main.py", "python"))
 
     def test_system_prompt_no_longer_demands_json(self):
-        from astrix.agent.prompt import ASTRIX_SYSTEM_PROMPT, build_initial_prompt
-        self.assertNotIn("JSON", ASTRIX_SYSTEM_PROMPT)
+        from assay.agent.prompt import ASSAY_SYSTEM_PROMPT, build_initial_prompt
+        self.assertNotIn("JSON", ASSAY_SYSTEM_PROMPT)
         self.assertIn("```csharp", build_initial_prompt("x", "csharp"))
 
 

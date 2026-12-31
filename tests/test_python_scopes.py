@@ -6,7 +6,7 @@ self-correction loop) and genuinely unresolvable names must still be caught.
 import sys
 import unittest
 
-from astrix.compiler.python_engine import PythonCompilerEngine
+from assay.compiler.python_engine import PythonCompilerEngine
 
 VALID = {
     "dict comprehension tuple target": "d = {k: v for k, v in [('a', 1)]}\nprint(d)\n",

@@ -4,7 +4,7 @@ Security Sentry rule coverage: each case is (language, code, expected rule or No
 
 import unittest
 
-from astrix.compiler.security_sentry import SecuritySentry
+from assay.compiler.security_sentry import SecuritySentry
 
 CASES = {
     # --- Python: should be flagged
@@ -81,7 +81,7 @@ class SqlShapeFalsePositiveTests(unittest.TestCase):
     """A SQL verb in ordinary text is not a query: SEC501 needs a statement shape."""
 
     def _sec501(self, code, lang):
-        from astrix.compiler.security_sentry import SecuritySentry
+        from assay.compiler.security_sentry import SecuritySentry
         return any(d.code == "SEC501" for d in SecuritySentry().scan(code, lang))
 
     def test_messages_with_sql_verbs_are_not_flagged(self):

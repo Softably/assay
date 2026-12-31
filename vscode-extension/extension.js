@@ -1,6 +1,6 @@
 // Softably Assay for VS Code.
 //
-// Live diagnostics come from the Assay language server (`python -m astrix.cli.lsp_server`),
+// Live diagnostics come from the Assay language server (`python -m assay.cli.lsp_server`),
 // started through vscode-languageclient. Workspace checks, test runs and audit reports call the
 // Assay CLI and read its JSON output. Every process is started without a shell, with arguments
 // as an array, so file paths can never be read as shell syntax.
@@ -11,7 +11,7 @@ const { execFile } = require('child_process');
 
 const LANGUAGES = ['python', 'csharp', 'typescript', 'typescriptreact', 'javascript', 'javascriptreact', 'sql', 'go', 'rust'];
 const INSTALL_COMMAND = 'pip install -U softably-assay';
-const MIN_ASSAY_VERSION = '1.3.0'; // first release with the live-checking language server
+const MIN_ASSAY_VERSION = '1.4.0'; // first release with the `assay` module name
 const CLI_TIMEOUT_MS = 10 * 60 * 1000;
 const SEVERITY = { ERROR: 0, WARNING: 1, INFO: 2 }; // vscode.DiagnosticSeverity values
 
@@ -29,8 +29,7 @@ function setting(name, fallback) {
 }
 
 function getPythonPath() {
-    const configured = String(setting('pythonPath', '') || '').trim()
-        || String(vscode.workspace.getConfiguration('astrix').get('pythonPath', '') || '').trim(); // older setting
+    const configured = String(setting('pythonPath', '') || '').trim();
     if (configured) return configured;
     return process.platform === 'win32' ? 'python' : 'python3';
 }
@@ -60,7 +59,7 @@ function run(args, cwd) {
 }
 
 function runCli(args, cwd) {
-    return run(['-m', 'astrix.cli.main', ...args], cwd);
+    return run(['-m', 'assay.cli.main', ...args], cwd);
 }
 
 function versionAtLeast(version, minimum) {
@@ -74,7 +73,7 @@ function versionAtLeast(version, minimum) {
 
 // Returns the installed Assay version, or null when the package is missing.
 async function installedVersion() {
-    const res = await run(['-c', 'import astrix, astrix.cli.lsp_server; print(astrix.__version__)']);
+    const res = await run(['-c', 'import assay, assay.cli.lsp_server; print(assay.__version__)']);
     return res.code === 0 ? res.stdout.trim() : null;
 }
 
@@ -111,7 +110,7 @@ async function startClient(context) {
     const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
     const serverOptions = {
         command: getPythonPath(),
-        args: ['-m', 'astrix.cli.lsp_server'],
+        args: ['-m', 'assay.cli.lsp_server'],
         transport: TransportKind.stdio,
         options: { cwd: getWorkspaceRoot(), env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }
     };
@@ -282,7 +281,7 @@ async function activate(context) {
         // A file that opens gets live results; drop its workspace-check copy so nothing shows twice.
         vscode.workspace.onDidOpenTextDocument((doc) => workspaceDiagnostics.delete(doc.uri)),
         vscode.workspace.onDidChangeConfiguration(async (e) => {
-            if (e.affectsConfiguration('assay') || e.affectsConfiguration('astrix.pythonPath')) {
+            if (e.affectsConfiguration('assay')) {
                 await stopClient();
                 await startClient(context);
             }
