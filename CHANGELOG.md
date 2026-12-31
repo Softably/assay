@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1 — 2026-12-31
+
+### Fixed
+- MCP Registry: the server name is now `io.github.Softably/assay`, matching the GitHub organization's spelling, so the registry can verify the PyPI package. The registry description lists every supported language.
+
 ## 1.5.0 — 2026-12-31
 
 ### Added
