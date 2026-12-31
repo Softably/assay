@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 — 2026-12-31
+## 1.3.0 — 2026-12-31
 
 Renamed to **Softably Assay** and rebuilt on the Assay language server.
 
@@ -9,7 +9,7 @@ Renamed to **Softably Assay** and rebuilt on the Assay language server.
 - Follows the project's `.assay.toml` policy.
 - New commands: **Run Tests (show failures)**, **Write Audit Report**, **Restart Language Server**. **Check Workspace** reads the CLI's JSON output instead of parsing text.
 - Status bar item shows whether the checker is running.
-- Settings moved to `assay.*` (`astrix.pythonPath` is still read). Needs the `softably-assay` package and VS Code 1.82+.
+- Settings moved to `assay.*` (`astrix.pythonPath` is still read). Needs `softably-assay` 1.3.0 or newer (the extension says so and offers the update command) and VS Code 1.82+.
 - Removed the experimental snippet completions, the sidebar, and the undo / dependency-graph / license commands.
 
 ## 1.1.1 — 2026-12-23

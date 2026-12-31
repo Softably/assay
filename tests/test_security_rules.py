@@ -75,3 +75,31 @@ class TestSecurityRules(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SqlShapeFalsePositiveTests(unittest.TestCase):
+    """A SQL verb in ordinary text is not a query: SEC501 needs a statement shape."""
+
+    def _sec501(self, code, lang):
+        from astrix.compiler.security_sentry import SecuritySentry
+        return any(d.code == "SEC501" for d in SecuritySentry().scan(code, lang))
+
+    def test_messages_with_sql_verbs_are_not_flagged(self):
+        for lang, code in [
+            ("typescript", 'const t = `Update it with "${cmd}".`;'),
+            ("typescript", "const m = `Delete ${n} files?`;"),
+            ("python", "print(f'Select {n} items to continue')"),
+            ("csharp", 'var msg = $"Update {count} records now";'),
+        ]:
+            with self.subTest(code=code):
+                self.assertFalse(self._sec501(code, lang))
+
+    def test_real_queries_are_still_flagged(self):
+        for lang, code in [
+            ("typescript", "db.query(`SELECT * FROM users WHERE id = ${id}`);"),
+            ("python", 'cur.execute(f"SELECT name FROM users WHERE id={uid}")'),
+            ("csharp", 'var q = $"DELETE FROM Orders WHERE Id = {id}";'),
+            ("csharp", 'cmd.CommandText = "INSERT INTO t VALUES (" + v + ")";'),
+        ]:
+            with self.subTest(code=code):
+                self.assertTrue(self._sec501(code, lang))

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-12-31
 
 ### Added
 - **Team policy:** `.assay.toml` (or `[tool.assay]` in `pyproject.toml`) sets `fail_on`, `max_warnings`, `ignore` and per-rule levels (`off` / `warning` / `error`, globs allowed). Followed by `assay check`, the hook, the Action and the MCP tools. `--policy FILE` picks a file explicitly.
@@ -10,6 +10,7 @@
 - **VS Code extension 1.2.0** (Softably Assay) on the language server, with Check Workspace, Run Tests and Write Audit Report commands.
 
 ### Fixed
+- SQL injection rule (SEC501) no longer flags ordinary text that starts with a SQL verb, such as `Update it with ${cmd}` or `Delete ${n} files?`; the text must look like a statement (`SELECT … FROM`, `UPDATE x SET`, `DELETE FROM`, `INSERT INTO`, ...).
 - Python undefined-name diagnostics now use 1-based columns like every other check (they were one column early in SARIF and editors).
 
 ## 1.2.0 — 2026-12-31

@@ -10,7 +10,8 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const LANGUAGES = ['python', 'csharp', 'typescript', 'typescriptreact', 'javascript', 'javascriptreact', 'sql', 'go', 'rust'];
-const INSTALL_COMMAND = 'pip install softably-assay';
+const INSTALL_COMMAND = 'pip install -U softably-assay';
+const MIN_ASSAY_VERSION = '1.3.0'; // first release with the live-checking language server
 const CLI_TIMEOUT_MS = 10 * 60 * 1000;
 const SEVERITY = { ERROR: 0, WARNING: 1, INFO: 2 }; // vscode.DiagnosticSeverity values
 
@@ -62,18 +63,30 @@ function runCli(args, cwd) {
     return run(['-m', 'astrix.cli.main', ...args], cwd);
 }
 
-async function isInstalled() {
-    const res = await run(['-c', 'import astrix.cli.lsp_server']);
-    return res.code === 0;
+function versionAtLeast(version, minimum) {
+    const a = String(version).split('.').map((n) => parseInt(n, 10) || 0);
+    const b = minimum.split('.').map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+        if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return true;
 }
 
-async function warnNotInstalled() {
+// Returns the installed Assay version, or null when the package is missing.
+async function installedVersion() {
+    const res = await run(['-c', 'import astrix, astrix.cli.lsp_server; print(astrix.__version__)']);
+    return res.code === 0 ? res.stdout.trim() : null;
+}
+
+async function warnNotInstalled(version) {
     const copy = 'Copy install command';
     const settings = 'Set Python path';
-    const choice = await vscode.window.showWarningMessage(
-        `Assay: the "softably-assay" package was not found for "${getPythonPath()}". ` +
-        `Install it with "${INSTALL_COMMAND}", or set assay.pythonPath to the right interpreter.`,
-        copy, settings);
+    const text = version
+        ? `Assay: this extension needs softably-assay ${MIN_ASSAY_VERSION} or newer; "${getPythonPath()}" has ${version}. ` +
+          `Update it with "${INSTALL_COMMAND}".`
+        : `Assay: the "softably-assay" package was not found for "${getPythonPath()}". ` +
+          `Install it with "${INSTALL_COMMAND}", or set assay.pythonPath to the right interpreter.`;
+    const choice = await vscode.window.showWarningMessage(text, copy, settings);
     if (choice === copy) await vscode.env.clipboard.writeText(INSTALL_COMMAND);
     if (choice === settings) vscode.commands.executeCommand('workbench.action.openSettings', 'assay.pythonPath');
 }
@@ -88,11 +101,13 @@ function setStatus(state, detail) {
 // ------------------------------------------------------------------ language server
 
 async function startClient(context) {
-    if (!(await isInstalled())) {
-        setStatus('error', 'softably-assay is not installed for this Python');
-        warnNotInstalled();
+    const version = await installedVersion();
+    if (!version || !versionAtLeast(version, MIN_ASSAY_VERSION)) {
+        setStatus('error', version ? `softably-assay ${version} is too old (needs ${MIN_ASSAY_VERSION}+)` : 'softably-assay is not installed for this Python');
+        warnNotInstalled(version);
         return;
     }
+    output.appendLine(`[Assay] softably-assay ${version} with ${getPythonPath()}`);
     const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
     const serverOptions = {
         command: getPythonPath(),
@@ -282,4 +297,4 @@ function deactivate() {
     return stopClient();
 }
 
-module.exports = { activate, deactivate, _toDiagnostic: toDiagnostic, _applyCheckReport: applyCheckReport };
+module.exports = { activate, deactivate, _toDiagnostic: toDiagnostic, _applyCheckReport: applyCheckReport, _versionAtLeast: versionAtLeast };

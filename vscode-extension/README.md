@@ -11,10 +11,10 @@ No code leaves your computer.
 
 ## Requirements
 
-1. Python 3.9+ with the Assay package:
+1. Python 3.9+ with Assay 1.3.0 or newer:
 
    ```bash
-   pip install softably-assay
+   pip install -U softably-assay
    ```
 
 2. For C# (recommended): the [.NET 8+ SDK](https://dotnet.microsoft.com/download), then once:

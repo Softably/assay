@@ -105,6 +105,13 @@ class SecuritySentry:
         ],
     }
     # Parameterized-by-design APIs: interpolation is converted to parameters, so it is safe.
+    # A verb alone is not SQL ("Update it with ...", "Delete ${n} files?"): the text after it must
+    # look like a statement.
+    SQL_SHAPE = re.compile(
+        r"(?i)\b(?:SELECT\b.*?\bFROM\b|SELECT\s+(?:\*|DISTINCT\b|TOP\b|COUNT\s*\()|INSERT\s+INTO\b"
+        r"|UPDATE\s+\S+\s+SET\b|DELETE\s+FROM\b|DELETE\s+\S+\s+WHERE\b|MERGE\s+INTO\b"
+        r"|EXEC(?:UTE)?\s+[@\w\[]|EXEC(?:UTE)?\s*\(|(?:DROP|ALTER)\s+(?:TABLE|VIEW|DATABASE|INDEX|PROCEDURE|SCHEMA|USER)\b)"
+    )
     SQL_SAFE_APIS = re.compile(r"FromSqlInterpolated|ExecuteSqlInterpolated|\bFromSql\s*\(|\bSqlQuery\s*[<(]|\bsql`|\bPrisma\.sql`")
 
     def scan(self, code: str, language: str) -> List[Diagnostic]:
@@ -155,7 +162,8 @@ class SecuritySentry:
             # 3. SQL injection: query text built by interpolation or concatenation
             if not self.SQL_SAFE_APIS.search(line):
                 for pattern, how in self.SQL_INJECTION.get(lang_key, []):
-                    if re.search(pattern, line):
+                    m = re.search(pattern, line)
+                    if m and self.SQL_SHAPE.search(line, m.start()):
                         diagnostics.append(
                             Diagnostic(
                                 line=line_idx,

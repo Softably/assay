@@ -86,6 +86,12 @@ function testHelpers() {
     assert.strictEqual(diag.severity, 1);
     assert.strictEqual(diag.code, 'CS0103');
     console.log('ok - CLI diagnostics map to 0-based VS Code ranges and severities');
+
+    assert.ok(ext._versionAtLeast('1.3.0', '1.3.0'));
+    assert.ok(ext._versionAtLeast('1.10.0', '1.3.0'));
+    assert.ok(!ext._versionAtLeast('1.2.0', '1.3.0'));
+    assert.ok(!ext._versionAtLeast('0.9', '1.3.0'));
+    console.log('ok - version check');
 }
 
 (async () => {
