@@ -50,7 +50,7 @@ def run_ci_guard():
             with open(file_path, "r", encoding="utf-8") as f:
                 code = f.read()
             
-            result = engine.compile_and_analyze(code)
+            result = engine.analyze_file(code, os.path.abspath(file_path))  # C#: with its project
             if result.is_success:
                 logger.info(f"✔ [PASS] {file_path} (100% Valid)")
                 passed_files += 1

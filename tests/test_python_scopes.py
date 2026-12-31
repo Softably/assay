@@ -36,7 +36,7 @@ VALID = {
     "for else and del": "for i in range(2):\n    pass\nelse:\n    print(i)\ndel i\n",
     "fstring": "name = 'x'\nprint(f'{name!r:>10}')\n",
     "async comprehension": "async def f(src):\n    return [x async for x in src]\n",
-    "builtins and dunders": "print(__name__, __file__, NotImplemented, Ellipsis, ExceptionGroup if True else 0)\n",
+    "builtins and dunders": "print(__name__, __file__, NotImplemented, Ellipsis, NotImplementedError if True else 0)\n",
 }
 
 if sys.version_info >= (3, 12):

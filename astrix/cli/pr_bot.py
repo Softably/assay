@@ -15,7 +15,7 @@ from typing import List, Dict, Any
 from astrix.compiler.factory import CompilerEngineFactory
 from astrix.compiler.security_sentry import SecuritySentry, is_test_path
 
-logging.basicConfig(level=logging.INFO, format="[Astrix PR Bot] %(message)s")
+logging.basicConfig(level=logging.INFO, format="[Assay PR Bot] %(message)s")
 logger = logging.getLogger("Astrix.PRBot")
 
 
@@ -24,7 +24,7 @@ def run_pr_bot():
     repo = os.environ.get("GITHUB_REPOSITORY")
     event_path = os.environ.get("GITHUB_EVENT_PATH")
 
-    logger.info(f"Astrix PR Review Bot initiating on repo: {repo or 'Local'}")
+    logger.info(f"Assay PR review starting on repo: {repo or 'Local'}")
 
     pr_number = None
     if event_path and os.path.exists(event_path):
@@ -58,8 +58,16 @@ def run_pr_bot():
             continue
 
         engine = CompilerEngineFactory.get_engine(ext)
-        comp_res = engine.compile_and_analyze(content)
+        # With the file path, C# is compiled with its project (.csproj, NuGet packages, other files).
+        comp_res = engine.analyze_file(content, os.path.abspath(path))
         sec_diags = [] if is_test_path(path) else security_sentry.scan(content, ext)
+        try:  # the repository's .assay.toml decides which rules count
+            from astrix.core import policy as policy_mod
+            pol = policy_mod.load(path)
+            comp_res.diagnostics = pol.apply(list(comp_res.diagnostics))
+            sec_diags = pol.apply(list(sec_diags))
+        except Exception as exc:
+            print(f"[!] Policy not applied: {exc}")
 
         file_errors = [d for d in comp_res.diagnostics if d.severity.name == "ERROR"]
         total_errors += len(file_errors)
@@ -74,16 +82,15 @@ def run_pr_bot():
     # Construct GitHub Markdown Review Comment
     is_clean = (total_errors == 0 and total_security_issues == 0)
     status_icon = "🟢" if is_clean else "🔴"
-    status_title = "Deterministic Verification PASSED" if is_clean else "Compiler Issues Found"
+    status_title = "check passed" if is_clean else "problems found"
 
     comment_lines = [
-        f"## {status_icon} Astrix AI — {status_title}",
+        f"## {status_icon} Softably Assay — {status_title}",
         "",
-        "| Gatekeeper Verification | Status | Details |",
+        "| Check | Status | Details |",
         "| :--- | :--- | :--- |",
-        f"| **AST Compiler Engine** | {'✅ PASS' if total_errors == 0 else '❌ FAILED'} | {len(files_to_check)} files analyzed, {total_errors} errors |",
-        f"| **Security & Secret Sentry** | {'✅ PASS' if total_security_issues == 0 else '⚠️ ALERT'} | {total_security_issues} OWASP/Secret vulnerabilities |",
-        f"| **Determinism Score** | {'100%' if is_clean else '0%'} | {'Zero Hallucinations Guarantee' if is_clean else 'Action Required'} |",
+        f"| **Compiler / syntax** | {'✅ PASS' if total_errors == 0 else '❌ FAILED'} | {len(files_to_check)} files analyzed, {total_errors} errors |",
+        f"| **Security scan** | {'✅ PASS' if total_security_issues == 0 else '⚠️ ALERT'} | {total_security_issues} security finding(s) |",
         ""
     ]
 
@@ -91,11 +98,11 @@ def run_pr_bot():
         comment_lines.append("### 🔍 Required Corrections:")
         comment_lines.extend(reports)
     else:
-        comment_lines.append("> 🚀 **All code passes Layer 2 Roslyn, Python AST, and Security validation.** Safe for production merge.")
+        comment_lines.append("> No compiler, syntax or security problems found in the checked files.")
 
     comment_lines.append("")
     comment_lines.append("---")
-    comment_lines.append("<sub>⚡ Verified by [Astrix AI](https://astrix.com.tr) &bull; Supported by NVIDIA Inception & AWS Activate</sub>")
+    comment_lines.append("<sub>Checked by [Softably Assay](https://docs.softably.tech/en/assay) on the CI runner; no code left it.</sub>")
 
     comment_body = "\n".join(comment_lines)
     logger.info("\n" + comment_body)
