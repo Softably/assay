@@ -8,6 +8,7 @@
 .git
 .github
 .astrix
+.assay
 .pytest_cache
 **/__pycache__
 **/*.py[cod]

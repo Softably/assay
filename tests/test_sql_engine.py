@@ -1,11 +1,11 @@
 """
-Astrix AI - SQL Compiler Engine Unit Tests
+Softably Assay - SQL Compiler Engine Unit Tests
 
 Verifies Layer 2 SQL AST engine (JOIN condition checks, syntax validation).
 """
 
 import unittest
-from astrix.compiler.sql_engine import SQLCompilerEngine
+from assay.compiler.sql_engine import SQLCompilerEngine
 
 
 class TestSQLCompilerEngine(unittest.TestCase):

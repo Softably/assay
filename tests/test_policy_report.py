@@ -5,11 +5,11 @@ import sys
 import tempfile
 import unittest
 
-from astrix.cli.checker import run_check
-from astrix.compiler.base import Diagnostic, DiagnosticSeverity
-from astrix.core import policy as policy_mod
-from astrix.core import report as report_mod
-from astrix.core.policy import Policy, PolicyError
+from assay.cli.checker import run_check
+from assay.compiler.base import Diagnostic, DiagnosticSeverity
+from assay.core import policy as policy_mod
+from assay.core import report as report_mod
+from assay.core.policy import Policy, PolicyError
 
 BAD_PY = "import os\n\ndef run(cmd):\n    os.system(cmd)\n    return undefined_name\n"
 
@@ -111,7 +111,7 @@ class CheckWithPolicyTest(unittest.TestCase):
         self.assertIn("`src/a.py:4` [SEC104]", md)
 
     def test_cli_json_on_stdout_is_valid(self):
-        proc = subprocess.run([sys.executable, "-m", "astrix.cli.main", "check", self.tmp, "--format", "json"],
+        proc = subprocess.run([sys.executable, "-m", "assay.cli.main", "check", self.tmp, "--format", "json"],
                               capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(proc.returncode, 1)
         data = json.loads(proc.stdout)
@@ -119,13 +119,13 @@ class CheckWithPolicyTest(unittest.TestCase):
 
     def test_cli_policy_error_exit_code(self):
         _write(os.path.join(self.tmp, ".assay.toml"), 'fail_on = "sometimes"\n')
-        proc = subprocess.run([sys.executable, "-m", "astrix.cli.main", "check", self.tmp],
+        proc = subprocess.run([sys.executable, "-m", "assay.cli.main", "check", self.tmp],
                               capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("Policy error", proc.stdout)
 
     def test_mcp_verify_code_follows_policy(self):
-        from astrix import mcp_server
+        from assay import mcp_server
         _write(os.path.join(self.tmp, ".assay.toml"), '[rules]\nPY_UNDEFINED_SYMBOL = "off"\n"SEC*" = "off"\n')
         out = mcp_server.tool_verify_code({"code": BAD_PY, "language": "python",
                                            "path": os.path.join(self.tmp, "src", "a.py")})

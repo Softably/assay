@@ -1,7 +1,7 @@
 """
-Astrix AI - Roslyn C# engine tests
+Softably Assay - Roslyn C# engine tests
 
-The Roslyn tests need the .NET 8+ runtime and a built host (`astrix roslyn build`); they are
+The Roslyn tests need the .NET 8+ runtime and a built host (`assay roslyn build`); they are
 skipped otherwise. The fallback tests always run.
 """
 
@@ -9,10 +9,10 @@ import os
 import unittest
 from unittest import mock
 
-from astrix.compiler import roslyn_client
-from astrix.compiler.base import DiagnosticSeverity
-from astrix.compiler.csharp_engine import CSharpCompilerEngine, RoslynCSharpEngine
-from astrix.compiler.roslyn_client import RoslynHost
+from assay.compiler import roslyn_client
+from assay.compiler.base import DiagnosticSeverity
+from assay.compiler.csharp_engine import CSharpCompilerEngine, RoslynCSharpEngine
+from assay.compiler.roslyn_client import RoslynHost
 
 
 def _roslyn_available() -> bool:
@@ -26,7 +26,7 @@ def codes(result, severity=DiagnosticSeverity.ERROR):
     return [d.code for d in result.diagnostics if d.severity == severity]
 
 
-@unittest.skipUnless(ROSLYN, "Roslyn host not built (run: astrix roslyn build)")
+@unittest.skipUnless(ROSLYN, "Roslyn host not built (run: assay roslyn build)")
 class TestRoslynCSharpEngine(unittest.TestCase):
 
     def setUp(self):
@@ -39,7 +39,7 @@ class TestRoslynCSharpEngine(unittest.TestCase):
             "namespace TestApp\n{\n"
             "    public class Program\n    {\n"
             "        public static void Main()\n        {\n"
-            "            string message = JsonSerializer.Serialize(new { Text = \"Hello Astrix\" });\n"
+            "            string message = JsonSerializer.Serialize(new { Text = \"Hello Assay\" });\n"
             "            Console.WriteLine(message);\n"
             "        }\n"
             "    }\n}\n"
@@ -129,7 +129,7 @@ class TestCSharpEngineFallback(unittest.TestCase):
 
     def setUp(self):
         RoslynHost.reset_shared()
-        self.env = mock.patch.dict(os.environ, {"ASTRIX_ROSLYN_HOST": os.path.join("no", "such", "Astrix.Roslyn.dll")})
+        self.env = mock.patch.dict(os.environ, {"ASSAY_ROSLYN_HOST": os.path.join("no", "such", "Assay.Roslyn.dll")})
         self.env.start()
 
     def tearDown(self):
@@ -140,14 +140,14 @@ class TestCSharpEngineFallback(unittest.TestCase):
         engine = CSharpCompilerEngine(mode="auto")
         res = engine.compile_and_analyze("public class A { void M() { Console.WriteLine(logMessage); } }\n")
         self.assertEqual(engine.last_backend, "pattern")
-        self.assertIn("ASTRIX_ROSLYN_FALLBACK", codes(res, DiagnosticSeverity.INFO))
+        self.assertIn("ASSAY_ROSLYN_FALLBACK", codes(res, DiagnosticSeverity.INFO))
         self.assertIn("CS0103", codes(res))
 
     def test_roslyn_mode_reports_unavailable(self):
         engine = CSharpCompilerEngine(mode="roslyn")
         res = engine.compile_and_analyze("public class A { }\n")
         self.assertFalse(res.is_success)
-        self.assertEqual(codes(res), ["ASTRIX_ROSLYN_UNAVAILABLE"])
+        self.assertEqual(codes(res), ["ASSAY_ROSLYN_UNAVAILABLE"])
 
     def test_pattern_mode_never_starts_roslyn(self):
         engine = CSharpCompilerEngine(mode="pattern")

@@ -1,0 +1,45 @@
+name: "Softably Assay — Deterministic PR Guard"
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  assay-verify:
+    name: "Layer 2 Compiler & Security Verification"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Softably Assay Core
+        run: |
+          pip install .  # this checkout, not the published PyPI release
+
+      - name: Set up .NET (for the Roslyn C# compiler)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build the Roslyn C# host
+        run: assay roslyn build
+
+      - name: Execute Deterministic PR Review
+        run: |
+          assay pr-bot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}

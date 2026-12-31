@@ -1,11 +1,11 @@
-# Runs a one-off `astrix check` against the current directory.
-#   docker compose run --rm astrix
-#   docker compose run --rm astrix audit /workspace
+# Runs a one-off `assay check` against the current directory.
+#   docker compose run --rm assay
+#   docker compose run --rm assay audit /workspace
 services:
-  astrix:
+  assay:
     build:
       context: .
       dockerfile: Dockerfile
-    image: astrix-ai
+    image: softably-assay
     volumes:
       - .:/workspace:ro

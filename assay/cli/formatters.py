@@ -1,0 +1,117 @@
+"""
+Softably Assay - CLI Visual Formatting and Terminal Dashboard
+
+Renders ASCII headers, real-time determinism loop progress, colored diagnostic panels,
+and safe code outputs using Rich (with standard ANSI text fallback).
+"""
+
+import sys
+from typing import List, Optional
+from assay.compiler.base import CompilationResult, Diagnostic, DiagnosticSeverity
+
+# Ensure stdout/stderr handles UTF-8 safely on Windows code pages
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+try:
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.table import Table
+    from rich.syntax import Syntax
+    from rich.text import Text
+    from rich.style import Style
+    RICH_AVAILABLE = True
+except ImportError:
+    RICH_AVAILABLE = False
+
+
+BANNER = "Softably Assay"
+TAGLINE = "Verify AI-written code before it reaches your codebase"
+
+
+def render_banner():
+    """
+    Prints the Softably Assay header.
+    """
+    if RICH_AVAILABLE:
+        console = Console(force_terminal=True)
+        console.print(
+            Panel(
+                f"[bold]{BANNER}[/bold]\n[dim]{TAGLINE}[/dim]",
+                expand=False,
+                border_style="yellow",
+                padding=(0, 2),
+            )
+        )
+    else:
+        print(BANNER)
+        print(TAGLINE)
+        print("=" * 60)
+
+
+def print_iteration_status(attempt: int, file_name: str, result: CompilationResult, max_retries: int = 5):
+    """
+    Renders real-time feedback loop status in terminal.
+    """
+    if RICH_AVAILABLE:
+        console = Console(force_terminal=True)
+        if result.is_success:
+            console.print(
+                f"\n[bold green]✔ Attempt {attempt}/{max_retries}: all checks passed[/bold green] "
+                f"[dim]({result.execution_time_ms:.1f} ms)[/dim]"
+            )
+        else:
+            console.print(
+                f"\n[bold yellow]✘ Attempt {attempt}/{max_retries}: checks failed[/bold yellow] "
+                f"[red]{len(result.diagnostics)} problem(s) found[/red]"
+            )
+            table = Table(title=f"Assay findings (attempt {attempt})", show_header=True, header_style="bold red")
+            table.add_column("Line", style="cyan", width=6)
+            table.add_column("Code", style="magenta", width=12)
+            table.add_column("Message", style="white")
+
+            for d in result.diagnostics:
+                if d.severity == DiagnosticSeverity.ERROR:
+                    table.add_row(str(d.line), d.code, d.message)
+            console.print(table)
+            console.print(
+                "[yellow]↺ Sending these errors back to the model to fix…[/yellow]\n"
+            )
+    else:
+        if result.is_success:
+            print(f"\n[PASS] Attempt {attempt}/{max_retries}: all checks passed ({result.execution_time_ms:.1f} ms)")
+        else:
+            print(f"\n[FAIL] Attempt {attempt}/{max_retries}: {len(result.diagnostics)} problem(s) found")
+            for d in result.diagnostics:
+                print(f"   -> Line {d.line}: [{d.code}] {d.message}")
+            print("   -> Sending these errors back to the model to fix...\n")
+
+
+def print_final_safe_output(code: str, language: str, file_name: str, total_attempts: int, duration_ms: float):
+    """
+    Prints final 100% verified clean output code to terminal (Layer 4).
+    """
+    if RICH_AVAILABLE:
+        console = Console(force_terminal=True)
+        console.print("\n" + "="*80)
+        console.print(
+            Panel(
+                f"[bold green]✔ Verified by Softably Assay[/bold green]\n"
+                f"File: [bold cyan]{file_name}[/bold cyan] | Language: [bold yellow]{language.upper()}[/bold yellow] | "
+                f"Attempts: {total_attempts} | Total time: {duration_ms / 1000:.1f} s",
+                border_style="green"
+            )
+        )
+        syntax = Syntax(code, language, theme="monokai", line_numbers=True)
+        console.print(syntax)
+        console.print("="*80 + "\n")
+    else:
+        print("\n" + "="*80)
+        print(f"Verified by Softably Assay: {file_name} ({language.upper()})")
+        print("="*80)
+        print(code)
+        print("="*80 + "\n")

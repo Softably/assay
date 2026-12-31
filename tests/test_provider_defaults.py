@@ -5,9 +5,9 @@ Provider defaults and request shapes (no network: requests.post is mocked).
 import unittest
 from unittest import mock
 
-from astrix.agent import llm_provider
-from astrix.agent.consensus_arbiter import AstrixConsensusArbiter
-from astrix.agent.llm_provider import AnthropicProvider, MockLLMProvider, get_provider
+from assay.agent import llm_provider
+from assay.agent.consensus_arbiter import AssayConsensusArbiter
+from assay.agent.llm_provider import AnthropicProvider, MockLLMProvider, get_provider
 
 
 def fake_response(status=200, body=None):
@@ -73,7 +73,7 @@ class TestConsensus(unittest.TestCase):
 
     def test_candidates_are_labelled_by_model(self):
         a, b = MockLLMProvider(model_name="m1"), MockLLMProvider(model_name="m2")
-        decision = AstrixConsensusArbiter(providers=[a, b]).evaluate_candidates("Create OrderService class", "csharp")
+        decision = AssayConsensusArbiter(providers=[a, b]).evaluate_candidates("Create OrderService class", "csharp")
         names = sorted(e.provider_name for e in decision.evaluations)
         self.assertEqual(names, ["MockLLMProvider:m1", "MockLLMProvider:m2"])
 
@@ -81,7 +81,7 @@ class TestConsensus(unittest.TestCase):
         # Regression: the arbiter called APIs that do not exist and crashed on every run.
         good = MockLLMProvider(model_name="good", simulate_errors=False)
         bad = MockLLMProvider(model_name="bad", simulate_errors=True)
-        decision = AstrixConsensusArbiter(providers=[bad, good]).evaluate_candidates("Create OrderService class", "csharp")
+        decision = AssayConsensusArbiter(providers=[bad, good]).evaluate_candidates("Create OrderService class", "csharp")
         self.assertIsNotNone(decision.winner)
         self.assertEqual(decision.winner.provider_name, "MockLLMProvider:good")
         loser = next(e for e in decision.evaluations if e.provider_name.endswith(":bad"))

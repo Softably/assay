@@ -1,6 +1,6 @@
-# Contributing to Astrix AI
+# Contributing to Softably Assay
 
-Thank you for your interest in contributing to **Astrix AI**! We welcome community contributions to expand compiler engines, add security rules, and optimize deterministic code loops.
+Thank you for your interest in contributing to **Softably Assay**! We welcome community contributions to expand compiler engines, add security rules, and optimize deterministic code loops.
 
 ---
 
@@ -25,7 +25,7 @@ Thank you for your interest in contributing to **Astrix AI**! We welcome communi
 
 4. Install the pre-commit hook:
    ```bash
-   python -m astrix install-hooks
+   python -m assay install-hooks
    ```
 
 ---
@@ -38,11 +38,11 @@ All changes must pass unit tests and the deterministic compiler guard with **0 e
 # 1. Run full unit test suite
 python -m unittest discover -s tests
 
-# 2. Run Astrix local compiler guard
-python -m astrix check .
+# 2. Run Assay local compiler guard
+python -m assay check .
 
 # 3. Run enterprise CI guard
-python -m astrix.cli.ci_guard
+python -m assay.cli.ci_guard
 ```
 
 ---
@@ -50,9 +50,9 @@ python -m astrix.cli.ci_guard
 ## 📐 Adding a New Compiler Engine
 
 To add support for a new programming language (e.g. Java, Swift, Kotlin):
-1. Subclass `BaseCompilerEngine` in `astrix/compiler/<language>_engine.py`.
+1. Subclass `BaseCompilerEngine` in `assay/compiler/<language>_engine.py`.
 2. Implement `compile_and_analyze(self, code: str) -> CompilationResult`.
-3. Register the engine in `astrix/compiler/factory.py`.
+3. Register the engine in `assay/compiler/factory.py`.
 4. Add unit tests under `tests/`.
 
 ---
@@ -61,4 +61,4 @@ To add support for a new programming language (e.g. Java, Swift, Kotlin):
 
 1. Create a descriptive feature branch: `git checkout -b feat/your-feature-name`.
 2. Commit with conventional commit messages (`feat: ...`, `fix: ...`, `docs: ...`).
-3. Open a Pull Request. The **Astrix PR Reviewer Bot** will automatically run compiler and security checks.
+3. Open a Pull Request. The **Assay PR bot** will automatically run compiler and security checks.

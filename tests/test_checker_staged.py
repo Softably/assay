@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from astrix.cli.checker import is_ignored, load_ignore_patterns, run_local_code_check, staged_files
+from assay.cli.checker import is_ignored, load_ignore_patterns, run_local_code_check, staged_files
 
 
 def test_ignore_patterns(tmp_path):

@@ -2,18 +2,18 @@ import os
 import unittest
 from unittest import mock
 
-from astrix.compiler import sandbox_runner
-from astrix.compiler.sandbox_runner import SandboxRunner
+from assay.compiler import sandbox_runner
+from assay.compiler.sandbox_runner import SandboxRunner
 
 
 def _runtime_available() -> bool:
     docker_bin, _ = sandbox_runner._docker_status()
-    return bool(docker_bin) or os.environ.get("ASTRIX_ALLOW_HOST_EXECUTION", "0") == "1"
+    return bool(docker_bin) or os.environ.get("ASSAY_ALLOW_HOST_EXECUTION", "0") == "1"
 
 
 @unittest.skipUnless(
     _runtime_available(),
-    "No running Docker daemon (set ASTRIX_ALLOW_HOST_EXECUTION=1 to test the host fallback)",
+    "No running Docker daemon (set ASSAY_ALLOW_HOST_EXECUTION=1 to test the host fallback)",
 )
 class TestSandboxRunner(unittest.TestCase):
 
@@ -47,13 +47,13 @@ class TestSandboxFailSafe(unittest.TestCase):
     def test_no_runtime_refuses_to_execute(self):
         reason = "Docker is installed but the Docker daemon is not running."
         with mock.patch.object(sandbox_runner, "_docker_status", return_value=(None, reason)), \
-                mock.patch.dict(os.environ, {"ASTRIX_ALLOW_HOST_EXECUTION": "0"}):
+                mock.patch.dict(os.environ, {"ASSAY_ALLOW_HOST_EXECUTION": "0"}):
             for lang, code in (("python", "print(1)"), ("javascript", "console.log(1)")):
                 result = SandboxRunner().execute(code, lang)
                 self.assertFalse(result.success)
                 self.assertFalse(result.timeout_occurred)
                 self.assertIn(reason, result.stderr)
-                self.assertIn("ASTRIX_ALLOW_HOST_EXECUTION", result.stderr)
+                self.assertIn("ASSAY_ALLOW_HOST_EXECUTION", result.stderr)
 
     def test_blocked_module_is_rejected_before_execution(self):
         result = SandboxRunner().execute("import socket", "python")

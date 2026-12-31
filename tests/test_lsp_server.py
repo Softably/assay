@@ -9,15 +9,15 @@ import time
 import unittest
 from pathlib import Path
 
-from astrix.cli.lsp_server import token_end, uri_to_path
+from assay.cli.lsp_server import token_end, uri_to_path
 
 
 class LspClient:
-    """Tiny LSP client that talks to `python -m astrix.cli.lsp_server` over pipes."""
+    """Tiny LSP client that talks to `python -m assay.cli.lsp_server` over pipes."""
 
     def __init__(self):
         env = dict(os.environ, PYTHONIOENCODING="utf-8")
-        self.proc = subprocess.Popen([sys.executable, "-m", "astrix.cli.lsp_server"], stdin=subprocess.PIPE,
+        self.proc = subprocess.Popen([sys.executable, "-m", "assay.cli.lsp_server"], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
         self.messages: "queue.Queue[dict]" = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()

@@ -6,8 +6,8 @@ import tempfile
 import textwrap
 import unittest
 
-from astrix.core import test_runner
-from astrix.core.test_runner import TestRun, detect, format_report, run_tests
+from assay.core import test_runner
+from assay.core.test_runner import TestRun, detect, format_report, run_tests
 
 
 def _write(path, text):
@@ -164,7 +164,7 @@ class DotnetParseTest(unittest.TestCase):
 
 class McpToolTest(unittest.TestCase):
     def test_run_tests_tool_is_listed_and_works(self):
-        from astrix import mcp_server
+        from assay import mcp_server
 
         self.assertIn("run_tests", [t["name"] for t in mcp_server.TOOLS])
         with tempfile.TemporaryDirectory() as tmp:

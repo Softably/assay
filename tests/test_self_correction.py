@@ -1,15 +1,15 @@
 """
-Astrix AI - Self-Correction Determinism Loop Integration Tests
+Softably Assay - Self-Correction Determinism Loop Integration Tests
 
 Verifies end-to-end functionality of Layer 3 Self-Correction Loop.
 Ensures that initial compilation failure triggers feedback prompt, and subsequent attempt succeeds!
 """
 
 import unittest
-from astrix.agent.generator import AstrixCodeGenerator
-from astrix.agent.llm_provider import MockLLMProvider
-from astrix.core.config import AstrixConfig
-from astrix.core.correction_loop import AstrixDeterminismLoop
+from assay.agent.generator import AssayCodeGenerator
+from assay.agent.llm_provider import MockLLMProvider
+from assay.core.config import AssayConfig
+from assay.core.correction_loop import AssayDeterminismLoop
 
 
 class TestSelfCorrectionLoop(unittest.TestCase):
@@ -17,10 +17,10 @@ class TestSelfCorrectionLoop(unittest.TestCase):
     def test_csharp_self_correction_flow(self):
         # MockLLMProvider is configured to fail on attempt 1 (CS0246 & CS0103) and pass on attempt 2
         provider = MockLLMProvider(simulate_errors=True)
-        generator = AstrixCodeGenerator(provider)
-        config = AstrixConfig(max_retries=5, target_language="csharp")
+        generator = AssayCodeGenerator(provider)
+        config = AssayConfig(max_retries=5, target_language="csharp")
 
-        loop = AstrixDeterminismLoop(generator, config)
+        loop = AssayDeterminismLoop(generator, config)
         result = loop.execute("Create OrderService class", target_language="csharp")
 
         self.assertTrue(result.is_success)
@@ -34,10 +34,10 @@ class TestSelfCorrectionLoop(unittest.TestCase):
 
     def test_python_self_correction_flow(self):
         provider = MockLLMProvider(simulate_errors=True)
-        generator = AstrixCodeGenerator(provider)
-        config = AstrixConfig(max_retries=5, target_language="python")
+        generator = AssayCodeGenerator(provider)
+        config = AssayConfig(max_retries=5, target_language="python")
 
-        loop = AstrixDeterminismLoop(generator, config)
+        loop = AssayDeterminismLoop(generator, config)
         result = loop.execute("Calculate total price", target_language="python")
 
         self.assertTrue(result.is_success)
@@ -65,7 +65,7 @@ class TestCorrectionPromptContext(unittest.TestCase):
         # Regression: the correction prompt used to contain only the error log, so a stateless
         # real model (Ollama, Claude) never saw what it was supposed to fix.
         provider = RecordingProvider()
-        loop = AstrixDeterminismLoop(AstrixCodeGenerator(provider), AstrixConfig(max_retries=3, target_language="csharp"))
+        loop = AssayDeterminismLoop(AssayCodeGenerator(provider), AssayConfig(max_retries=3, target_language="csharp"))
         result = loop.execute("Create OrderService class", target_language="csharp")
         self.assertTrue(result.is_success)
         correction = provider.prompts[1]

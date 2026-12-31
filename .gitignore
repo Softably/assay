@@ -1,5 +1,5 @@
 # =========================================================================
-# Astrix AI - Official Open-Source Git Ignore Configuration
+# Softably Assay - Git ignore configuration
 # Protects private credentials, server deployments, caches, and build artifacts
 # =========================================================================
 
@@ -72,7 +72,9 @@ desktop.ini
 # VS Code extension packages (build output)
 *.vsix
 
-# 7. Roslyn host build output (built into ~/.astrix/roslyn by `astrix roslyn build`)
+# 7. Roslyn host build output (built into ~/.assay/roslyn by `assay roslyn build`)
+assay/compiler/roslyn_host/bin/
+assay/compiler/roslyn_host/obj/
 astrix/compiler/roslyn_host/bin/
 astrix/compiler/roslyn_host/obj/
 

@@ -11,7 +11,7 @@ No code leaves your computer.
 
 ## Requirements
 
-1. Python 3.9+ with Assay 1.3.0 or newer:
+1. Python 3.9+ with Assay 1.4.0 or newer:
 
    ```bash
    pip install -U softably-assay

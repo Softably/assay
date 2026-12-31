@@ -21,7 +21,7 @@ async function testServerWithOfficialJsonRpc() {
     const file = path.join(tmp, 'app.py');
     const uri = require('url').pathToFileURL(file).href;
 
-    const proc = cp.spawn(python, ['-m', 'astrix.cli.lsp_server'], { cwd: repoRoot, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    const proc = cp.spawn(python, ['-m', 'assay.cli.lsp_server'], { cwd: repoRoot, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
     const conn = rpc.createMessageConnection(new rpc.StreamMessageReader(proc.stdout), new rpc.StreamMessageWriter(proc.stdin));
     const published = [];
     let wake = null;

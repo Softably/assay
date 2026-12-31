@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0 — 2026-12-31
+
+- Uses the renamed `assay` Python module; needs softably-assay 1.4.0 or newer. The old `astrix.pythonPath` setting is no longer read; use `assay.pythonPath`.
+
 ## 1.3.1 — 2026-12-31
 
 - New Softably Assay icon.

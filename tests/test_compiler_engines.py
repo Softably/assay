@@ -1,13 +1,13 @@
 """
-Astrix AI - Compiler Engines Unit Tests
+Softably Assay - Compiler Engines Unit Tests
 
 Verifies Layer 2 AST & Compiler engines for Python and C#.
 """
 
 import unittest
-from astrix.compiler.python_engine import PythonCompilerEngine
-from astrix.compiler.csharp_engine import PatternCSharpEngine
-from astrix.compiler.base import DiagnosticSeverity
+from assay.compiler.python_engine import PythonCompilerEngine
+from assay.compiler.csharp_engine import PatternCSharpEngine
+from assay.compiler.base import DiagnosticSeverity
 
 
 class TestPythonCompilerEngine(unittest.TestCase):
@@ -71,7 +71,7 @@ class TestPatternCSharpEngine(unittest.TestCase):
             "namespace TestApp\n{\n"
             "    public class Program\n    {\n"
             "        public static void Main()\n        {\n"
-            "            string message = \"Hello Astrix\";\n"
+            "            string message = \"Hello Assay\";\n"
             "            Console.WriteLine(message);\n"
             "        }\n"
             "    }\n}\n"

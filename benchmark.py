@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Astrix AI - Empirical Benchmark Runner & Hardware Telemetry Suite
+Softably Assay - Empirical Benchmark Runner & Hardware Telemetry Suite
 Executes real-time latency, defect interception, and self-correction benchmarks
 directly on the host machine.
 """
@@ -13,19 +13,19 @@ import statistics
 from typing import List, Dict, Any
 
 import logging
-logging.getLogger("Astrix").setLevel(logging.ERROR)
-logging.getLogger("Astrix.MSSQLManager").setLevel(logging.ERROR)
-logging.getLogger("Astrix.DeterminismLoop").setLevel(logging.ERROR)
-logging.getLogger("astrix").setLevel(logging.ERROR)
+logging.getLogger("Assay").setLevel(logging.ERROR)
+logging.getLogger("Assay.MSSQLManager").setLevel(logging.ERROR)
+logging.getLogger("Assay.DeterminismLoop").setLevel(logging.ERROR)
+logging.getLogger("assay").setLevel(logging.ERROR)
 
-from astrix.compiler.factory import CompilerEngineFactory
-from astrix.compiler.base import CompilationResult, DiagnosticSeverity
-from astrix.compiler.security_sentry import SecuritySentry
-from astrix.agent.generator import AstrixCodeGenerator
-from astrix.agent.llm_provider import MockLLMProvider
-from astrix.core.config import AstrixConfig
-from astrix.core.correction_loop import AstrixDeterminismLoop
-from astrix.cli.checker import run_local_code_check
+from assay.compiler.factory import CompilerEngineFactory
+from assay.compiler.base import CompilationResult, DiagnosticSeverity
+from assay.compiler.security_sentry import SecuritySentry
+from assay.agent.generator import AssayCodeGenerator
+from assay.agent.llm_provider import MockLLMProvider
+from assay.core.config import AssayConfig
+from assay.core.correction_loop import AssayDeterminismLoop
+from assay.cli.checker import run_local_code_check
 
 
 def print_header(title: str):
@@ -51,7 +51,7 @@ def benchmark_ast_engines(iterations: int = 50) -> Dict[str, Dict[str, float]]:
         "csharp": (
             "using System;\n"
             "using System.Collections.Generic;\n\n"
-            "namespace Astrix.Benchmarks\n{\n"
+            "namespace Assay.Benchmarks\n{\n"
             "    public class OrderCalculator\n    {\n"
             "        public decimal ComputeDiscount(decimal subtotal, decimal rate)\n        {\n"
             "            decimal discount = subtotal * rate;\n"
@@ -139,7 +139,7 @@ def benchmark_defect_interception() -> Dict[str, Any]:
     intercepted_count = 0
     raw_leaked_count = len(test_cases)
 
-    print(f"{'Injection Scenario':<32} | {'Raw LLM (No Astrix)':<20} | {'With Astrix Sentry'}")
+    print(f"{'Injection Scenario':<32} | {'Raw LLM (No Assay)':<20} | {'With Assay Sentry'}")
     print("-" * 75)
 
     for desc, lang, code, expected_code in test_cases:
@@ -152,15 +152,15 @@ def benchmark_defect_interception() -> Dict[str, Any]:
 
         if caught:
             intercepted_count += 1
-            astrix_status = "[INTERCEPTED & BLOCKED]"
+            assay_status = "[INTERCEPTED & BLOCKED]"
         else:
-            astrix_status = "[LEAKED]"
+            assay_status = "[LEAKED]"
 
-        print(f"{desc:<32} | {'[PASSED TO WORKSPACE]':<20} | {astrix_status}")
+        print(f"{desc:<32} | {'[PASSED TO WORKSPACE]':<20} | {assay_status}")
 
     pct = (intercepted_count / len(test_cases)) * 100
     print("-" * 75)
-    print(f"Summary: Without Astrix: 10/10 Defects Leaked | With Astrix: {intercepted_count}/{len(test_cases)} ({pct:.0f}%) Intercepted")
+    print(f"Summary: Without Assay: 10/10 Defects Leaked | With Assay: {intercepted_count}/{len(test_cases)} ({pct:.0f}%) Intercepted")
     return {"total": len(test_cases), "intercepted": intercepted_count, "pct": pct}
 
 
@@ -169,18 +169,18 @@ def benchmark_self_correction_loop() -> Dict[str, Any]:
     print("[*] Simulating generative LLM failure on Pass 1 -> Compiler Diagnostic Feedback -> Self-Healing Pass 2...")
 
     provider = MockLLMProvider(simulate_errors=True)
-    generator = AstrixCodeGenerator(provider)
-    config = AstrixConfig(max_retries=5, target_language="csharp")
+    generator = AssayCodeGenerator(provider)
+    config = AssayConfig(max_retries=5, target_language="csharp")
 
     t0 = time.perf_counter()
-    loop = AstrixDeterminismLoop(generator, config)
+    loop = AssayDeterminismLoop(generator, config)
     result = loop.execute("Create OrderService class with JSON serialization", target_language="csharp")
     t1 = time.perf_counter()
 
     duration_ms = (t1 - t0) * 1000
 
     print(f"\n  • Attempt 1: Failed Compilation -> Captured diagnostics (CS0246 & CS0103)")
-    print(f"  • Astrix Feedback Injected -> LLM auto-heals code with 'using System.Text.Json;'")
+    print(f"  • Assay Feedback Injected -> LLM auto-heals code with 'using System.Text.Json;'")
     print(f"  • Attempt 2: Clean Compilation Verified -> Dispatched to workspace")
     print(f"  • Total Attempts: {result.total_attempts}")
     print(f"  • End-to-End Self-Correction Latency: {duration_ms:.2f} ms")
@@ -209,10 +209,10 @@ def benchmark_workspace_scan() -> Dict[str, Any]:
 
 
 def main():
-    logging.getLogger("Astrix").setLevel(logging.CRITICAL)
-    logging.getLogger("Astrix.MSSQLManager").setLevel(logging.CRITICAL)
-    logging.getLogger("Astrix.DeterminismLoop").setLevel(logging.CRITICAL)
-    logging.getLogger("astrix").setLevel(logging.CRITICAL)
+    logging.getLogger("Assay").setLevel(logging.CRITICAL)
+    logging.getLogger("Assay.MSSQLManager").setLevel(logging.CRITICAL)
+    logging.getLogger("Assay.DeterminismLoop").setLevel(logging.CRITICAL)
+    logging.getLogger("assay").setLevel(logging.CRITICAL)
 
     if hasattr(sys.stdout, 'reconfigure'):
         try:
@@ -222,7 +222,7 @@ def main():
 
     print("""
     ====================================================================
-               ASTRIX AI - EMPIRICAL BENCHMARK HARNESS v1.0
+               SOFTABLY ASSAY - EMPIRICAL BENCHMARK HARNESS v1.0
                Local-First Compiler & Deterministic Code Engine
     ====================================================================
     """)

@@ -38,7 +38,7 @@ pip install .
 Needs the [.NET 8+ SDK](https://dotnet.microsoft.com/download). One time:
 
 ```bash
-assay roslyn build     # builds the Roslyn host into ~/.astrix/roslyn
+assay roslyn build     # builds the Roslyn host into ~/.assay/roslyn
 assay roslyn status    # shows whether C# runs on Roslyn or the fallback
 ```
 
@@ -175,7 +175,7 @@ Expect false positives and missed errors from the heuristic checks (TypeScript, 
 
 ### C# options
 
-Environment variables. The old `ASTRIX_*` names still work.
+Environment variables.
 
 | Variable | Default | Meaning |
 | :--- | :--- | :--- |
