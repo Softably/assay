@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 — 2026-12-31
+
+Renamed to **Softably Assay** and rebuilt on the Assay language server.
+
+- **Live checks while typing** (after a short pause), not only on save. Results update in place and stale results are never shown.
+- C# uses the real Roslyn compiler and the project's `.csproj`, so files see each other's types and NuGet packages.
+- Follows the project's `.assay.toml` policy.
+- New commands: **Run Tests (show failures)**, **Write Audit Report**, **Restart Language Server**. **Check Workspace** reads the CLI's JSON output instead of parsing text.
+- Status bar item shows whether the checker is running.
+- Settings moved to `assay.*` (`astrix.pythonPath` is still read). Needs the `softably-assay` package and VS Code 1.82+.
+- Removed the experimental snippet completions, the sidebar, and the undo / dependency-graph / license commands.
+
 ## 1.1.1 — 2026-12-23
 
 - Commands run the CLI without a shell, so file paths can no longer be interpreted as shell commands.

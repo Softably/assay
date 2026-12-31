@@ -79,7 +79,7 @@ class TestPythonScopes(unittest.TestCase):
     def test_reports_line_and_column(self):
         res = PythonCompilerEngine().compile_and_analyze("x = 1\n\ndef f():\n    return x + missing\n")
         diag = next(d for d in res.diagnostics if d.code == "PY_UNDEFINED_SYMBOL")
-        self.assertEqual((diag.line, diag.column), (4, 15))
+        self.assertEqual((diag.line, diag.column), (4, 16))  # 1-based
         self.assertIn("missing", diag.source_line)
 
     def test_dynamic_namespace_disables_undefined_check(self):

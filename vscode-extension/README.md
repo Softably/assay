@@ -1,52 +1,60 @@
-# Astrix AI — Local Code Guard for VS Code
+# Softably Assay for VS Code
 
-Runs the Astrix AI checker on your machine and shows the results in the **Problems** panel. Your code is not sent anywhere for these checks.
+Checks your code **while you type**, on your own machine, and shows the problems in the editor and the **Problems** panel. Built for code written with AI assistants, useful for any code.
 
-> **Status: early preview.** Checks are lightweight static analysis, not full compilers. See *What is checked* below.
+- **C#:** real Roslyn compilation. Inside a project, the file is compiled with the project's other files and NuGet packages, so there are no false "type not found" errors.
+- **Python:** syntax and undefined names.
+- **Security:** leaked keys, `eval`/`exec`, string-built SQL, unsafe deserialization, shell injection.
+- **TypeScript / JavaScript:** bracket balance only (no type checking yet).
+
+No code leaves your computer.
 
 ## Requirements
 
-- Python 3.8 or newer
-- The Astrix CLI package:
+1. Python 3.9+ with the Assay package:
 
-  ```bash
-  pip install astrix-code
-  ```
+   ```bash
+   pip install softably-assay
+   ```
 
-- Optional: Docker, only for features that execute generated code in a sandbox. Without a running Docker daemon those features refuse to run.
+2. For C# (recommended): the [.NET 8+ SDK](https://dotnet.microsoft.com/download), then once:
 
-If the extension cannot find the package it shows a warning with the install command. If you use a virtual environment, set `astrix.pythonPath` to that interpreter.
+   ```bash
+   assay roslyn build
+   ```
 
-## What is checked
-
-| Language | Check |
-| :--- | :--- |
-| Python | Syntax via Python's `ast`, plus undefined names |
-| C# | Lightweight pattern-based checks (brackets, common missing `using`, semicolons). Not Roslyn. |
-| TypeScript / JavaScript | Bracket balance only. Not a type checker. |
-| SQL | Syntax/schema check against a local SQL Server when one is reachable. |
+If the extension can't find the package, it shows the install command. If you use a virtual environment, set `assay.pythonPath` to its interpreter.
 
 ## Commands
 
-Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`):
+`Ctrl+Shift+P` / `Cmd+Shift+P`:
 
-- `Astrix: Verify Current File (Local AST)`
-- `Astrix: Verify Workspace`
-- `Astrix: Run Code Health & Performance Audit`
-- `Astrix: Inspect Cross-File Symbol Dependency Graph`
-- `Astrix: Time-Travel Undo Last AI Mutation`
+| Command | What it does |
+| :--- | :--- |
+| **Assay: Check Workspace** | Checks every supported file and lists the problems. |
+| **Assay: Run Tests (show failures)** | Runs the project's tests (pytest/unittest, `dotnet test`, `npm test`) and puts each failure on its line. |
+| **Assay: Write Audit Report** | Writes `assay-audit.md`: what was checked, by which engine, file hashes and findings. |
+| **Assay: Restart Language Server** | Restarts the checker, e.g. after `assay roslyn build`. |
 
-Supported files are also checked automatically when saved.
+## Team policy
+
+A `.assay.toml` at the repo root changes rule levels or turns rules off; the extension follows it. See the [docs](https://docs.softably.tech/en/assay).
 
 ## Settings
 
 | Setting | Default | Description |
 | :--- | :--- | :--- |
-| `astrix.pythonPath` | `""` | Interpreter with `astrix-code` installed. Empty uses `python` on Windows, `python3` elsewhere. |
-| `astrix.checkOnSave` | `true` | Verify supported files on save. |
-| `astrix.enableInlineCompletion` | `false` | Experimental fixed snippets. Not AI-generated. |
+| `assay.pythonPath` | `""` | Interpreter with `softably-assay` installed. Empty uses `python` on Windows, `python3` elsewhere. |
+| `assay.liveChecks` | `true` | Check while typing. When off, files are checked on open and save. |
+| `assay.debounceMs` | `500` | Pause in typing before a live check runs. |
+| `assay.scanSecrets` | `true` | Run the security scan (never on test files). |
+
+## Also available
+
+The same checks work as an MCP server for Claude Code and Cursor (`claude mcp add assay -- assay-mcp`), a git pre-commit hook and a GitHub Action. See the [docs](https://docs.softably.tech/en/assay).
 
 ## Support
 
-- Website: [https://astrix.com.tr](https://astrix.com.tr)
-- Support: [support@astrix.com.tr](mailto:support@astrix.com.tr)
+- Docs: [docs.softably.tech/en/assay](https://docs.softably.tech/en/assay)
+- Issues: [github.com/astrix-project/astrix-ai/issues](https://github.com/astrix-project/astrix-ai/issues)
+- Email: [support@softably.tech](mailto:support@softably.tech)

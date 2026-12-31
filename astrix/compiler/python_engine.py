@@ -161,7 +161,7 @@ class PythonScopeVisitor:
         self.diagnostics.append(
             Diagnostic(
                 line=node.lineno,
-                column=node.col_offset,
+                column=node.col_offset + 1,  # 1-based, like Roslyn and SyntaxError.offset
                 code="PY_UNDEFINED_SYMBOL",
                 message=f"Undefined symbol or variable '{node.id}' referenced without declaration or import.",
                 severity=DiagnosticSeverity.ERROR,

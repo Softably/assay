@@ -84,8 +84,13 @@ assay check .                 # check a folder; exits 1 if there are errors
 assay check --staged .        # only the files staged for commit
 assay install-hooks           # add the pre-commit hook to this repo
 assay audit .                 # security and quality report
-assay lsp                     # language server (preview) for editors
+assay run-tests .             # run the project's tests, show only the failures
+assay-lsp                     # language server for editors (VS Code, Cursor, Zed, Neovim...)
 ```
+
+### VS Code
+
+The **Softably Assay** extension (in [`vscode-extension/`](vscode-extension)) underlines problems while you type, and adds **Check Workspace**, **Run Tests (show failures)** and **Write Audit Report** commands. It needs `pip install softably-assay`. To build it: `cd vscode-extension && npm install && npx @vscode/vsce package`.
 
 Skip files with a `.assayignore` file in the repo root (one glob per line, `#` for comments).
 
@@ -164,7 +169,7 @@ docker run --rm -v "$PWD:/workspace:ro" softably-assay
 | TypeScript / JavaScript | Bracket balance only. No type checking yet. |
 | MS SQL | `sys.sp_describe_first_result_set` against a reachable SQL Server; offline fallback otherwise. |
 | Sandbox | Docker container (no network, read-only, capped CPU/memory) for `assay synthesize --with-tests`. |
-| Editor (LSP) | Preview: diagnostics on open and save. |
+| Editor (LSP) | `assay-lsp`: diagnostics while typing (debounced), on open and save; follows `.assay.toml`. Used by the VS Code extension; works with any LSP editor. |
 
 Expect false positives and missed errors from the heuristic checks (TypeScript, the C# fallback).
 

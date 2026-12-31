@@ -6,6 +6,11 @@
 - **Team policy:** `.assay.toml` (or `[tool.assay]` in `pyproject.toml`) sets `fail_on`, `max_warnings`, `ignore` and per-rule levels (`off` / `warning` / `error`, globs allowed). Followed by `assay check`, the hook, the Action and the MCP tools. `--policy FILE` picks a file explicitly.
 - **Reports:** `assay check --format json|sarif [-o FILE]` (SARIF 2.1.0 for GitHub code scanning) and `--audit FILE` (tool version, git commit, policy hash, engine per file, SHA-256 per file, findings, content hash; `.md` for Markdown).
 - GitHub Action inputs `sarif` and `audit`.
+- **Language server rewritten:** diagnostics while typing (debounced, newest text only), byte-correct message framing, replies to every request, stray output can no longer corrupt the protocol, follows `.assay.toml`, clears diagnostics on close. Options: `debounceMs`, `scanSecrets`, `liveChecks`.
+- **VS Code extension 1.2.0** (Softably Assay) on the language server, with Check Workspace, Run Tests and Write Audit Report commands.
+
+### Fixed
+- Python undefined-name diagnostics now use 1-based columns like every other check (they were one column early in SARIF and editors).
 
 ## 1.2.0 — 2026-12-31
 

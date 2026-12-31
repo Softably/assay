@@ -1,23 +1,35 @@
+// Softably Assay for VS Code.
+//
+// Live diagnostics come from the Assay language server (`python -m astrix.cli.lsp_server`),
+// started through vscode-languageclient. Workspace checks, test runs and audit reports call the
+// Assay CLI and read its JSON output. Every process is started without a shell, with arguments
+// as an array, so file paths can never be read as shell syntax.
+
 const vscode = require('vscode');
 const path = require('path');
-const crypto = require('crypto');
 const { execFile } = require('child_process');
 
-const SUPPORTED_LANGUAGES = ['python', 'csharp', 'typescript', 'javascript', 'sql', 'go', 'rust'];
-const INSTALL_COMMAND = 'pip install astrix-code';
-const CLI_TIMEOUT_MS = 120000;
+const LANGUAGES = ['python', 'csharp', 'typescript', 'typescriptreact', 'javascript', 'javascriptreact', 'sql', 'go', 'rust'];
+const INSTALL_COMMAND = 'pip install softably-assay';
+const CLI_TIMEOUT_MS = 10 * 60 * 1000;
+const SEVERITY = { ERROR: 0, WARNING: 1, INFO: 2 }; // vscode.DiagnosticSeverity values
 
-let diagnosticCollection;
-let astrixOutputChannel;
-let installCheck = null; // Promise<boolean>, resolved once per session
+let client = null;
+let output;
+let statusItem;
+let workspaceDiagnostics;
+let testDiagnostics;
 
-// ==========================================
-// CLI RUNNER
-// Arguments are passed as an array to execFile (no shell), so file paths and
-// user input can never be interpreted as shell syntax.
-// ==========================================
+// ------------------------------------------------------------------ settings & processes
+
+function setting(name, fallback) {
+    const value = vscode.workspace.getConfiguration('assay').get(name);
+    return value === undefined ? fallback : value;
+}
+
 function getPythonPath() {
-    const configured = vscode.workspace.getConfiguration('astrix').get('pythonPath', '').trim();
+    const configured = String(setting('pythonPath', '') || '').trim()
+        || String(vscode.workspace.getConfiguration('astrix').get('pythonPath', '') || '').trim(); // older setting
     if (configured) return configured;
     return process.platform === 'win32' ? 'python' : 'python3';
 }
@@ -27,339 +39,247 @@ function getWorkspaceRoot() {
     return folders && folders.length > 0 ? folders[0].uri.fsPath : undefined;
 }
 
-function runAstrix(args, options = {}) {
+function run(args, cwd) {
     return new Promise((resolve) => {
-        execFile(
-            getPythonPath(),
-            ['-m', 'astrix.cli.main', ...args],
-            {
-                cwd: options.cwd || getWorkspaceRoot(),
-                timeout: CLI_TIMEOUT_MS,
-                maxBuffer: 16 * 1024 * 1024,
-                windowsHide: true,
-                env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
-            },
-            (error, stdout, stderr) => {
-                resolve({
-                    code: error ? (typeof error.code === 'number' ? error.code : -1) : 0,
-                    spawnError: error && typeof error.code === 'string' ? error : null,
-                    stdout: stdout || '',
-                    stderr: stderr || ''
-                });
-            }
-        );
+        execFile(getPythonPath(), args, {
+            cwd: cwd || getWorkspaceRoot(),
+            timeout: CLI_TIMEOUT_MS,
+            maxBuffer: 64 * 1024 * 1024,
+            windowsHide: true,
+            env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+        }, (error, stdout, stderr) => {
+            resolve({
+                code: error ? (typeof error.code === 'number' ? error.code : -1) : 0,
+                spawnError: error && typeof error.code === 'string' ? error : null,
+                stdout: stdout || '',
+                stderr: stderr || ''
+            });
+        });
     });
 }
 
-function checkInstallation() {
-    if (!installCheck) {
-        installCheck = new Promise((resolve) => {
-            execFile(
-                getPythonPath(),
-                ['-c', 'import astrix.cli.main'],
-                { timeout: 30000, windowsHide: true },
-                (error) => resolve(!error)
-            );
-        });
-    }
-    return installCheck;
+function runCli(args, cwd) {
+    return run(['-m', 'astrix.cli.main', ...args], cwd);
 }
 
-async function ensureInstalled() {
-    if (await checkInstallation()) return true;
-    installCheck = null; // re-check next time, the user may install in the meantime
+async function isInstalled() {
+    const res = await run(['-c', 'import astrix.cli.lsp_server']);
+    return res.code === 0;
+}
+
+async function warnNotInstalled() {
     const copy = 'Copy install command';
     const settings = 'Set Python path';
     const choice = await vscode.window.showWarningMessage(
-        `Astrix: the "astrix-code" Python package was not found for "${getPythonPath()}". ` +
-        `Install it with "${INSTALL_COMMAND}" or point astrix.pythonPath to the right interpreter.`,
-        copy,
-        settings
-    );
-    if (choice === copy) {
-        await vscode.env.clipboard.writeText(INSTALL_COMMAND);
-    } else if (choice === settings) {
-        vscode.commands.executeCommand('workbench.action.openSettings', 'astrix.pythonPath');
+        `Assay: the "softably-assay" package was not found for "${getPythonPath()}". ` +
+        `Install it with "${INSTALL_COMMAND}", or set assay.pythonPath to the right interpreter.`,
+        copy, settings);
+    if (choice === copy) await vscode.env.clipboard.writeText(INSTALL_COMMAND);
+    if (choice === settings) vscode.commands.executeCommand('workbench.action.openSettings', 'assay.pythonPath');
+}
+
+function setStatus(state, detail) {
+    const icons = { starting: '$(sync~spin)', running: '$(shield)', stopped: '$(circle-slash)', error: '$(warning)' };
+    statusItem.text = `${icons[state] || '$(shield)'} Assay`;
+    statusItem.tooltip = detail || `Softably Assay: ${state}`;
+    statusItem.show();
+}
+
+// ------------------------------------------------------------------ language server
+
+async function startClient(context) {
+    if (!(await isInstalled())) {
+        setStatus('error', 'softably-assay is not installed for this Python');
+        warnNotInstalled();
+        return;
     }
-    return false;
-}
-
-function logResult(title, result) {
-    astrixOutputChannel.appendLine(`\n[Astrix] ${title}`);
-    if (result.stdout) astrixOutputChannel.appendLine(result.stdout);
-    if (result.stderr) astrixOutputChannel.appendLine(result.stderr);
-    if (result.spawnError) astrixOutputChannel.appendLine(`Failed to start ${getPythonPath()}: ${result.spawnError.message}`);
-}
-
-// ==========================================
-// CHECK + DIAGNOSTICS
-// ==========================================
-function parseCheckOutput(stdout, targetPath, isDirectory) {
-    const byFile = new Map();
-    let currentFile = null;
-
-    for (const line of stdout.split(/\r?\n/)) {
-        const fileMatch = line.match(/\[(?:✘|!)\] (.*?) \([A-Z]+\) →/);
-        if (fileMatch) {
-            const reported = fileMatch[1];
-            currentFile = isDirectory ? path.resolve(targetPath, reported) : targetPath;
-            if (!byFile.has(currentFile)) byFile.set(currentFile, []);
-            continue;
+    const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
+    const serverOptions = {
+        command: getPythonPath(),
+        args: ['-m', 'astrix.cli.lsp_server'],
+        transport: TransportKind.stdio,
+        options: { cwd: getWorkspaceRoot(), env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }
+    };
+    const clientOptions = {
+        documentSelector: LANGUAGES.flatMap((language) => [
+            { scheme: 'file', language },
+            { scheme: 'untitled', language }
+        ]),
+        outputChannel: output,
+        initializationOptions: {
+            debounceMs: Number(setting('debounceMs', 500)),
+            scanSecrets: Boolean(setting('scanSecrets', true)),
+            liveChecks: Boolean(setting('liveChecks', true))
         }
-        if (/\[✔\]|\[🔒 PRO\]/.test(line)) {
-            currentFile = null;
-            continue;
-        }
-
-        const errorMatch = line.match(/Line (\d+):(\d+) \[(\w+)\] (.*)/);
-        if (errorMatch && currentFile) {
-            const lineNum = Math.max(0, parseInt(errorMatch[1], 10) - 1);
-            const colNum = Math.max(0, parseInt(errorMatch[2], 10) - 1);
-            const range = new vscode.Range(lineNum, colNum, lineNum, colNum + 10);
-            const diag = new vscode.Diagnostic(range, errorMatch[4], vscode.DiagnosticSeverity.Error);
-            diag.source = 'Astrix';
-            diag.code = errorMatch[3];
-            byFile.get(currentFile).push(diag);
-        }
-    }
-    return byFile;
-}
-
-async function runAstrixCheckOnPath(targetPath, { interactive }) {
-    if (!(await ensureInstalled())) return;
-
-    let isDirectory = false;
+    };
+    client = new LanguageClient('assay', 'Softably Assay', serverOptions, clientOptions);
+    setStatus('starting');
     try {
-        isDirectory = (await vscode.workspace.fs.stat(vscode.Uri.file(targetPath))).type === vscode.FileType.Directory;
-    } catch (_) {
-        return;
-    }
-
-    const result = await runAstrix(['check', targetPath]);
-    if (result.spawnError) {
-        logResult(`check ${targetPath}`, result);
-        vscode.window.showErrorMessage(`Astrix: could not start "${getPythonPath()}". See the "Astrix AI Guard" output for details.`);
-        return;
-    }
-
-    const byFile = parseCheckOutput(result.stdout, targetPath, isDirectory);
-
-    // Replace diagnostics only for what was checked; keep results for other files.
-    if (isDirectory) {
-        diagnosticCollection.forEach((uri) => {
-            if (uri.fsPath.startsWith(targetPath)) diagnosticCollection.delete(uri);
-        });
-    } else {
-        diagnosticCollection.delete(vscode.Uri.file(targetPath));
-    }
-    for (const [file, diags] of byFile) {
-        diagnosticCollection.set(vscode.Uri.file(file), diags);
-    }
-
-    if (!interactive) return;
-
-    logResult(`check ${targetPath}`, result);
-    if (result.code === 0) {
-        vscode.window.showInformationMessage('Astrix Check: no errors found.');
-    } else if (/\[🔒 PRO\]/.test(result.stdout)) {
-        vscode.window.showWarningMessage('Astrix Check: some files (C#/SQL) were skipped because they need a license. See the output for details.');
-        astrixOutputChannel.show(true);
-    } else {
-        vscode.window.showWarningMessage('Astrix Check: errors found. See the Problems panel.');
+        await client.start();
+        setStatus('running', 'Softably Assay is checking open files. Click for the output.');
+    } catch (err) {
+        setStatus('error', `Assay language server failed: ${err.message}`);
+        output.appendLine(`[Assay] language server failed to start: ${err.message}`);
+        client = null;
     }
 }
 
-// ==========================================
-// SIDEBAR
-// ==========================================
-class AstrixSidebarProvider {
-    constructor(extensionUri) {
-        this._extensionUri = extensionUri;
-    }
+async function stopClient() {
+    if (!client) return;
+    const c = client;
+    client = null;
+    try { await c.stop(); } catch (_) { /* already gone */ }
+    setStatus('stopped');
+}
 
-    resolveWebviewView(webviewView) {
-        this._view = webviewView;
-        webviewView.webview.options = { enableScripts: true, localResourceRoots: [] };
-        webviewView.webview.html = this._getHtmlForWebview(webviewView.webview);
+// ------------------------------------------------------------------ CLI results → Problems
 
-        const allowed = {
-            checkWorkspace: 'astrix.checkWorkspace',
-            auditPerformance: 'astrix.auditPerformance',
-            undoSnapshot: 'astrix.undoSnapshot',
-            showGraph: 'astrix.showGraph'
-        };
-        webviewView.webview.onDidReceiveMessage((data) => {
-            const command = data && allowed[data.type];
-            if (command) vscode.commands.executeCommand(command);
-        });
-    }
+function toDiagnostic(d) {
+    const line = Math.max(0, (d.line || 1) - 1);
+    const col = Math.max(0, (d.column || 1) - 1);
+    const diag = new vscode.Diagnostic(new vscode.Range(line, col, line, col + 1), d.message,
+        SEVERITY[d.severity] !== undefined ? SEVERITY[d.severity] : 0);
+    diag.source = 'Softably Assay';
+    diag.code = d.code;
+    return diag;
+}
 
-    _getHtmlForWebview(webview) {
-        const nonce = crypto.randomBytes(16).toString('base64');
-        return `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
-    <style>
-        body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); padding: 8px; }
-        p { color: var(--vscode-descriptionForeground); margin: 0 0 12px; }
-        button { width: 100%; padding: 6px 10px; margin-bottom: 6px; text-align: left; cursor: pointer; border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px;
-                 background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
-        button:hover { background: var(--vscode-button-secondaryHoverBackground); }
-        button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-        button.primary:hover { background: var(--vscode-button-hoverBackground); }
-    </style>
-</head>
-<body>
-    <p>Local syntax, scope and security checks for your workspace. Results appear in the Problems panel.</p>
-    <button class="primary" data-cmd="checkWorkspace">Verify workspace</button>
-    <button data-cmd="auditPerformance">Performance &amp; health audit</button>
-    <button data-cmd="showGraph">Cross-file dependency graph</button>
-    <button data-cmd="undoSnapshot">Undo last Astrix change</button>
-    <script nonce="${nonce}">
-        const vscode = acquireVsCodeApi();
-        document.querySelectorAll('button[data-cmd]').forEach((b) =>
-            b.addEventListener('click', () => vscode.postMessage({ type: b.dataset.cmd })));
-    </script>
-</body>
-</html>`;
+function openPaths() {
+    return new Set(vscode.workspace.textDocuments.filter((d) => d.uri.scheme === 'file').map((d) => path.normalize(d.uri.fsPath)));
+}
+
+function applyCheckReport(report, root) {
+    workspaceDiagnostics.clear();
+    const open = openPaths(); // open files already get live results from the language server
+    for (const file of report.files || []) {
+        const full = path.normalize(path.resolve(root, file.file));
+        if (open.has(full) || !file.diagnostics || file.diagnostics.length === 0) continue;
+        workspaceDiagnostics.set(vscode.Uri.file(full), file.diagnostics.map(toDiagnostic));
     }
 }
 
-// ==========================================
-// ACTIVATION
-// ==========================================
-function activate(context) {
-    diagnosticCollection = vscode.languages.createDiagnosticCollection('astrix');
-    astrixOutputChannel = vscode.window.createOutputChannel('Astrix AI Guard');
-    context.subscriptions.push(diagnosticCollection, astrixOutputChannel);
+function parseJson(text) {
+    try { return JSON.parse(text); } catch (_) { return null; }
+}
 
-    // Experimental, off by default: fixed local snippets, not model-generated suggestions.
-    context.subscriptions.push(vscode.languages.registerInlineCompletionItemProvider(SUPPORTED_LANGUAGES, {
-        provideInlineCompletionItems(document, position) {
-            if (!vscode.workspace.getConfiguration('astrix').get('enableInlineCompletion', false)) return;
+async function needRoot() {
+    const root = getWorkspaceRoot();
+    if (!root) vscode.window.showInformationMessage('Assay: open a folder first.');
+    return root;
+}
 
-            const linePrefix = document.lineAt(position.line).text.substring(0, position.character);
-            const trimmed = linePrefix.trim();
-            if (trimmed.length < 3) return;
+async function checkWorkspace() {
+    const root = await needRoot();
+    if (!root) return;
+    const res = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Window, title: 'Assay: checking workspace' },
+        () => runCli(['check', root, '--format', 'json']));
+    const report = parseJson(res.stdout);
+    if (res.spawnError || !report) {
+        output.appendLine(res.stderr || (res.spawnError && res.spawnError.message) || res.stdout);
+        vscode.window.showErrorMessage('Assay: the workspace check did not run. See the output for details.');
+        return;
+    }
+    applyCheckReport(report, root);
+    const s = report.summary;
+    const msg = `Assay: ${s.files} file(s), ${s.errors} error(s), ${s.warnings} warning(s).`;
+    if (s.passed) vscode.window.showInformationMessage(msg);
+    else vscode.window.showWarningMessage(msg + ' See the Problems panel.');
+}
 
-            let suggestion = '';
-            if (document.languageId === 'python') {
-                if (trimmed === 'if __name__ ==') {
-                    suggestion = " '__main__':\n    main()";
-                }
-            } else if (document.languageId === 'csharp') {
-                if (trimmed.startsWith('public class ') && !trimmed.includes('{')) {
-                    suggestion = '\n{\n}';
-                }
-            }
-            if (!suggestion) return;
-            return [new vscode.InlineCompletionItem(suggestion, new vscode.Range(position, position))];
-        }
-    }));
+function testFailureDiagnostics(run) {
+    testDiagnostics.clear();
+    const byFile = new Map();
+    for (const f of run.failures || []) {
+        if (!f.file || !f.line) continue;
+        const full = path.resolve(run.root, f.file);
+        const diag = new vscode.Diagnostic(new vscode.Range(f.line - 1, 0, f.line - 1, 1000),
+            `${f.name}: ${f.message || 'test failed'}`, vscode.DiagnosticSeverity.Error);
+        diag.source = 'Assay tests';
+        if (!byFile.has(full)) byFile.set(full, []);
+        byFile.get(full).push(diag);
+    }
+    for (const [file, diags] of byFile) testDiagnostics.set(vscode.Uri.file(file), diags);
+}
+
+async function runTests() {
+    const editor = vscode.window.activeTextEditor;
+    const target = editor && editor.document.uri.scheme === 'file' ? editor.document.uri.fsPath : getWorkspaceRoot();
+    if (!target) return vscode.window.showInformationMessage('Assay: open a file or folder first.');
+    const res = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: 'Assay: running tests', cancellable: false },
+        () => runCli(['run-tests', target, '--json']));
+    const result = parseJson(res.stdout);
+    if (!result) {
+        output.appendLine(res.stderr || res.stdout);
+        return vscode.window.showErrorMessage('Assay: the tests did not run. See the output for details.');
+    }
+    testFailureDiagnostics(result);
+    output.appendLine(`\n[Assay] ${result.framework} in ${result.root}`);
+    for (const f of result.failures || []) {
+        output.appendLine(`  ✘ ${f.name}${f.file ? ` (${f.file}:${f.line || ''})` : ''}\n    ${f.message || ''}`);
+    }
+    if (result.output_tail) output.appendLine(result.output_tail);
+    if (result.note) output.appendLine(result.note);
+    if (result.framework === 'none') return vscode.window.showInformationMessage(`Assay: ${result.note}`);
+    const counts = `${result.passed} passed, ${result.failed} failed${result.errors ? `, ${result.errors} error(s)` : ''}`;
+    if (result.ok) vscode.window.showInformationMessage(`Assay tests (${result.framework}): ${counts}.`);
+    else {
+        vscode.window.showWarningMessage(`Assay tests (${result.framework}): ${counts}. Failures are in the Problems panel.`);
+        output.show(true);
+    }
+}
+
+async function writeAudit() {
+    const root = await needRoot();
+    if (!root) return;
+    const file = path.join(root, 'assay-audit.md');
+    const res = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Window, title: 'Assay: writing audit' },
+        () => runCli(['check', root, '--format', 'json', '--audit', file]));
+    if (res.spawnError || !parseJson(res.stdout)) {
+        output.appendLine(res.stderr || res.stdout);
+        return vscode.window.showErrorMessage('Assay: the audit was not written. See the output for details.');
+    }
+    const doc = await vscode.workspace.openTextDocument(file);
+    await vscode.window.showTextDocument(doc, { preview: false });
+}
+
+// ------------------------------------------------------------------ activation
+
+async function activate(context) {
+    output = vscode.window.createOutputChannel('Softably Assay');
+    statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
+    statusItem.command = 'assay.showOutput';
+    workspaceDiagnostics = vscode.languages.createDiagnosticCollection('assay-workspace');
+    testDiagnostics = vscode.languages.createDiagnosticCollection('assay-tests');
+    context.subscriptions.push(output, statusItem, workspaceDiagnostics, testDiagnostics);
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('astrix.checkFile', () => {
-            const editor = vscode.window.activeTextEditor;
-            if (!editor || editor.document.uri.scheme !== 'file') {
-                vscode.window.showInformationMessage('Astrix: open a saved file to verify it.');
-                return;
-            }
-            return runAstrixCheckOnPath(editor.document.uri.fsPath, { interactive: true });
+        vscode.commands.registerCommand('assay.checkWorkspace', checkWorkspace),
+        vscode.commands.registerCommand('assay.runTests', runTests),
+        vscode.commands.registerCommand('assay.writeAudit', writeAudit),
+        vscode.commands.registerCommand('assay.showOutput', () => output.show(true)),
+        vscode.commands.registerCommand('assay.restartServer', async () => {
+            await stopClient();
+            await startClient(context);
         }),
-
-        vscode.commands.registerCommand('astrix.checkWorkspace', () => {
-            const root = getWorkspaceRoot();
-            if (!root) {
-                vscode.window.showInformationMessage('Astrix: open a folder to verify the workspace.');
-                return;
-            }
-            return vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Window, title: 'Astrix: verifying workspace' },
-                () => runAstrixCheckOnPath(root, { interactive: true })
-            );
-        }),
-
-        vscode.commands.registerCommand('astrix.selfHealSelection', () => {
-            vscode.window.showInformationMessage(
-                'Astrix: self-healing a selection is not available yet in the extension. ' +
-                'Use "astrix synthesize" from the CLI in the meantime.'
-            );
-        }),
-
-        vscode.commands.registerCommand('astrix.auditPerformance', async () => {
-            if (!(await ensureInstalled())) return;
-            const editor = vscode.window.activeTextEditor;
-            const targetPath = editor && editor.document.uri.scheme === 'file' ? editor.document.uri.fsPath : getWorkspaceRoot();
-            if (!targetPath) return;
-            astrixOutputChannel.show(true);
-            const result = await runAstrix(['audit', targetPath]);
-            logResult(`audit ${targetPath}`, result);
-        }),
-
-        vscode.commands.registerCommand('astrix.undoSnapshot', async () => {
-            if (!(await ensureInstalled())) return;
-            const result = await runAstrix(['undo']);
-            const text = (result.stdout || result.stderr).trim();
-            if (result.code === 0) {
-                vscode.window.showInformationMessage(text || 'Astrix: last change reverted.');
-            } else {
-                vscode.window.showWarningMessage(text || 'Astrix: no snapshot available to revert.');
+        // A file that opens gets live results; drop its workspace-check copy so nothing shows twice.
+        vscode.workspace.onDidOpenTextDocument((doc) => workspaceDiagnostics.delete(doc.uri)),
+        vscode.workspace.onDidChangeConfiguration(async (e) => {
+            if (e.affectsConfiguration('assay') || e.affectsConfiguration('astrix.pythonPath')) {
+                await stopClient();
+                await startClient(context);
             }
         }),
-
-        vscode.commands.registerCommand('astrix.showGraph', async () => {
-            if (!(await ensureInstalled())) return;
-            const root = getWorkspaceRoot();
-            if (!root) return;
-            const editor = vscode.window.activeTextEditor;
-            const args = ['graph', root];
-            if (editor && editor.document.uri.scheme === 'file') args.push('--impact', editor.document.uri.fsPath);
-            astrixOutputChannel.show(true);
-            logResult('dependency graph', await runAstrix(args));
-        }),
-
-        vscode.commands.registerCommand('astrix.activateLicense', async () => {
-            const key = await vscode.window.showInputBox({
-                prompt: 'Enter your Astrix AI license key',
-                placeHolder: 'ASTRIX-PRO-20271017-XXXX-XXXX',
-                ignoreFocusOut: true,
-                validateInput: (v) => (/^[A-Za-z0-9-]*$/.test(v.trim()) ? undefined : 'Only letters, digits and dashes are allowed.')
-            });
-            if (!key || !key.trim()) return;
-            if (!(await ensureInstalled())) return;
-
-            const result = await runAstrix(['license', 'activate', key.trim()]);
-            if (result.code !== 0) {
-                logResult('license activate', result);
-                vscode.window.showErrorMessage('Astrix: license activation failed. See the "Astrix AI Guard" output for details.');
-            } else {
-                vscode.window.showInformationMessage('Astrix: license activated.');
-            }
-        }),
-
-        vscode.window.registerWebviewViewProvider('astrix.sidebarView', new AstrixSidebarProvider(context.extensionUri)),
-
-        vscode.workspace.onDidSaveTextDocument((doc) => {
-            if (doc.uri.scheme !== 'file' || !SUPPORTED_LANGUAGES.includes(doc.languageId)) return;
-            if (!vscode.workspace.getConfiguration('astrix').get('checkOnSave', true)) return;
-            runAstrixCheckOnPath(doc.uri.fsPath, { interactive: false });
-        }),
-
-        vscode.workspace.onDidChangeConfiguration((e) => {
-            if (e.affectsConfiguration('astrix.pythonPath')) installCheck = null;
-        })
+        { dispose: () => { stopClient(); } }
     );
+
+    await startClient(context);
 }
 
 function deactivate() {
-    if (diagnosticCollection) diagnosticCollection.clear();
+    return stopClient();
 }
 
-module.exports = {
-    activate,
-    deactivate,
-    // exported for tests
-    _parseCheckOutput: parseCheckOutput
-};
+module.exports = { activate, deactivate, _toDiagnostic: toDiagnostic, _applyCheckReport: applyCheckReport };
