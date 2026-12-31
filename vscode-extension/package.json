@@ -1,5 +1,5 @@
 {
-  "name": "assay",
+  "name": "softably-assay",
   "displayName": "Softably Assay",
   "description": "Checks AI-written and hand-written code as you type: real C# compiler (Roslyn), Python checks and a security scan, on your own machine.",
   "version": "1.3.0",
