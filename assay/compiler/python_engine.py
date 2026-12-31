@@ -10,6 +10,7 @@ import builtins
 import symtable
 import time
 from typing import Dict, FrozenSet, List, Optional, Set
+from assay.compiler.external_checkers import python_check
 from assay.compiler.base import (
     BaseCompilerEngine,
     CompilationResult,
@@ -269,8 +270,29 @@ class PythonCompilerEngine(BaseCompilerEngine):
 
     def __init__(self):
         super().__init__("python")
+        self.last_backend: Optional[str] = None
 
     def compile_and_analyze(self, code: str) -> CompilationResult:
+        return self.analyze_file(code, None)
+
+    def analyze_file(self, code: str, file_path: Optional[str] = None) -> CompilationResult:
+        start_time = time.perf_counter()
+        own = self._builtin_check(code)
+        external = None if not own.is_success and any(d.code == "PY_SYNTAX_ERROR" for d in own.diagnostics) else python_check(code, file_path)
+        if external is None:
+            self.last_backend = "python"
+            return own
+        self.last_backend = external.tool
+        diagnostics = list(own.diagnostics) + external.diagnostics
+        return CompilationResult(
+            is_success=not any(d.severity == DiagnosticSeverity.ERROR for d in diagnostics),
+            diagnostics=diagnostics,
+            language="python",
+            ast_node_count=own.ast_node_count,
+            execution_time_ms=(time.perf_counter() - start_time) * 1000,
+        )
+
+    def _builtin_check(self, code: str) -> CompilationResult:
         start_time = time.perf_counter()
         source_lines = code.splitlines()
         diagnostics: List[Diagnostic] = []

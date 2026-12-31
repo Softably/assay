@@ -6,7 +6,7 @@
 
 <!-- mcp-name: io.github.softably/assay -->
 
-**Softably Assay checks AI-written code on your own machine before it is saved.** It compiles C# with the real Roslyn compiler, parses Python, scans for leaked secrets and dangerous calls, and hands the errors back to the AI so it can fix them. No code leaves your computer.
+**Softably Assay checks AI-written code on your own machine before it is saved.** It compiles C# with the real Roslyn compiler, runs the type checkers and compilers you already have (mypy or pyright, tsc, cargo or rustc, go), scans for leaked secrets and dangerous calls, and hands the errors back to the AI so it can fix them. No code leaves your computer.
 
 You can use it four ways:
 
@@ -164,14 +164,31 @@ docker run --rm -v "$PWD:/workspace:ro" softably-assay
 | Area | Current state |
 | :--- | :--- |
 | C# | Real Roslyn compilation (Microsoft.CodeAnalysis 4.12, C# 13): syntax, binding, type and nullable errors. Inside a project it reads the nearest `.csproj` (target framework, implicit usings, NuGet packages via `obj/project.assets.json`, project references) and compiles the file together with the other project sources, so it does not report false "type not found" errors. Source generators are not run yet. |
-| Python | `ast` parsing plus undefined-name analysis. |
+| Python | `ast` parsing plus undefined-name analysis, always. Type errors from **mypy** or **pyright** when the project configures one (`mypy.ini`, `[tool.mypy]`, `[tool.pyright]`, `pyrightconfig.json`, `setup.cfg [mypy]`) and it is installed; code without a path (MCP `verify_code`) uses mypy, else pyright, if installed. Projects that never chose a type checker are not held to one. |
 | Security | Leaked keys (OpenAI, Anthropic, GitHub, AWS, JWT), `eval`/`exec`, unsafe deserialization, shell and SQL injection patterns. |
-| TypeScript / JavaScript | Bracket balance only. No type checking yet. |
-| MS SQL | `sys.sp_describe_first_result_set` against a reachable SQL Server; offline fallback otherwise. |
+| TypeScript / JavaScript | With **tsc** installed (the project's `node_modules/.bin` first, then PATH): real compiler errors, using the project's `tsconfig.json`/`jsconfig.json`, or strict defaults for a single file. Plain JS gets syntax errors only unless the project turns on `checkJs`. Without tsc: bracket balance only. |
+| Rust | With **cargo**: `cargo check` for the whole crate. Outside a crate, **rustc** on the single file. Plus a warning for `.unwrap()`. Without them: bracket balance only. |
+| Go | With **go**: `go build` (all compile errors) and then `go vet` for the module, or for the single file. Plus a warning for `panic()`. Without go: bracket balance only. |
+| SQL | Any dialect, per statement, ignoring strings and comments: unbalanced parentheses, JOIN without ON/USING, UPDATE/DELETE without WHERE, a comma before FROM/WHERE. Optional live check against your SQL Server (T-SQL): set `ASSAY_SQL_CONNECTION` to an ODBC connection string and install `softably-assay[database]`; batches are compiled with `SET NOEXEC ON` and SELECTs described with `sp_describe_first_result_set`, nothing is executed. No connection is made without the setting. |
 | Sandbox | Docker container (no network, read-only, capped CPU/memory) for `assay synthesize --with-tests`. |
 | Editor (LSP) | `assay-lsp`: diagnostics while typing (debounced), on open and save; follows `.assay.toml`. Used by the VS Code extension; works with any LSP editor. |
 
-Expect false positives and missed errors from the heuristic checks (TypeScript, the C# fallback).
+Expect false positives and missed errors from the built-in fallbacks (bracket checks when tsc, cargo/rustc or go is missing; the C# pattern fallback). The JSON/SARIF/audit report names the engine each file was checked with (`roslyn`, `mypy`, `tsc`, `cargo`, `go`, `brackets`, ...).
+
+Code that is not saved yet (an MCP `verify_code` call, an editor buffer) is checked in a temp folder, where imports only the project can resolve are warnings, not errors. mypy checks unsaved buffers in place; tsc, cargo and go read files from disk, so inside such a project an unsaved buffer is compiled on its own (with an info note) and gets the full project check on save. `assay check` runs each tool once per project, not once per file.
+
+### Type checker and compiler options
+
+| Variable | Default | Meaning |
+| :--- | :--- | :--- |
+| `ASSAY_PYTHON_TYPECHECK` | `auto` | `auto` (as above), `mypy` or `pyright` (run on every file), `off` |
+| `ASSAY_TS_TYPECHECK` | `auto` | `off` uses the bracket check only |
+| `ASSAY_RUST_CHECK` | `auto` | `off` uses the bracket check only |
+| `ASSAY_GO_CHECK` | `auto` | `off` uses the bracket check only |
+| `ASSAY_TOOL_TIMEOUT` | `300` | Seconds a tool run may take |
+| `ASSAY_SQL_CONNECTION` | | ODBC connection string for the live SQL Server check |
+
+Rules from these tools can be tuned in `.assay.toml` like any other, for example `"mypy:*" = "warning"` or `TS7006 = "off"`.
 
 ### C# options
 

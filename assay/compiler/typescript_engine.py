@@ -6,7 +6,8 @@ In-memory AST syntax and undeclared identifier analyzer for JS/TS code.
 
 import re
 import time
-from typing import List, Set, Tuple
+from typing import List, Set, Tuple, Optional
+from assay.compiler.external_checkers import typescript_check
 from assay.compiler.base import (
     BaseCompilerEngine,
     CompilationResult,
@@ -40,6 +41,30 @@ class TypeScriptCompilerEngine(BaseCompilerEngine):
 
     def __init__(self):
         super().__init__("typescript")
+        self.last_backend: Optional[str] = None
+
+    def compile_and_analyze(self, code: str) -> CompilationResult:
+        return self.analyze_file(code, None)
+
+    def analyze_file(self, code: str, file_path: Optional[str] = None) -> CompilationResult:
+        start_time = time.perf_counter()
+        own = self._builtin_check(code)
+        external = typescript_check(code, file_path)
+        if external is None:
+            self.last_backend = "brackets"
+            return own
+        self.last_backend = external.tool
+        # tsc finds syntax errors itself, so its result replaces the bracket check.
+        diagnostics = external.diagnostics
+        if external.diagnostics and all(d.severity == DiagnosticSeverity.INFO for d in external.diagnostics):
+            diagnostics = own.diagnostics + external.diagnostics  # not checked by tsc yet (unsaved)
+        return CompilationResult(
+            is_success=not any(d.severity == DiagnosticSeverity.ERROR for d in diagnostics),
+            diagnostics=diagnostics,
+            language="typescript",
+            ast_node_count=own.ast_node_count,
+            execution_time_ms=(time.perf_counter() - start_time) * 1000,
+        )
 
     def _strip_comments_and_strings(self, code: str) -> str:
         out = []
@@ -90,7 +115,7 @@ class TypeScriptCompilerEngine(BaseCompilerEngine):
             
         return "".join(out)
 
-    def compile_and_analyze(self, code: str) -> CompilationResult:
+    def _builtin_check(self, code: str) -> CompilationResult:
         start_time = time.perf_counter()
         lines = code.splitlines()
         diagnostics: List[Diagnostic] = []

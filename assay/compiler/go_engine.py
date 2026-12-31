@@ -8,7 +8,8 @@ unhandled errors, and dangerous panic calls.
 
 import re
 import time
-from typing import List, Tuple
+from typing import List, Optional, Tuple
+from assay.compiler.external_checkers import go_check
 from assay.compiler.base import (
     BaseCompilerEngine,
     CompilationResult,
@@ -24,8 +25,32 @@ class GoCompilerEngine(BaseCompilerEngine):
 
     def __init__(self):
         super().__init__("go")
+        self.last_backend: Optional[str] = None
 
     def compile_and_analyze(self, code: str) -> CompilationResult:
+        return self.analyze_file(code, None)
+
+    def analyze_file(self, code: str, file_path: Optional[str] = None) -> CompilationResult:
+        start_time = time.perf_counter()
+        own = self._builtin_check(code)
+        external = go_check(code, file_path)
+        if external is None:
+            self.last_backend = "brackets"
+            return own
+        self.last_backend = "go"
+        # The Go compiler finds syntax errors itself; keep Assay's panic() lint from the built-in check.
+        diagnostics = external.diagnostics + [d for d in own.diagnostics if d.code == "GO003"]
+        if external.diagnostics and all(d.severity == DiagnosticSeverity.INFO for d in external.diagnostics):
+            diagnostics = own.diagnostics + external.diagnostics  # not checked by go yet (unsaved)
+        return CompilationResult(
+            is_success=not any(d.severity == DiagnosticSeverity.ERROR for d in diagnostics),
+            diagnostics=diagnostics,
+            language="go",
+            ast_node_count=own.ast_node_count,
+            execution_time_ms=(time.perf_counter() - start_time) * 1000,
+        )
+
+    def _builtin_check(self, code: str) -> CompilationResult:
         start_time = time.perf_counter()
         lines = code.splitlines()
         diagnostics: List[Diagnostic] = []
