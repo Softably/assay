@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1 — 2026-12-31
+
+### Fixed
+- SQL injection rule (SEC501) no longer flags ordinary text that starts with a SQL verb (`Update it with ${cmd}`); 1.3.0 on PyPI was built before this fix.
+- The PR bot and CI guard compile C# with its project (NuGet packages, other files) and follow `.assay.toml`; PR comments use Softably Assay branding without made-up scores.
+- Project links point to github.com/softably/assay; MCP registry name is `io.github.softably/assay`.
+
 ## 1.3.0 — 2026-12-31
 
 ### Added

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 — 2026-12-31
+
+- New Softably Assay icon.
+
 ## 1.3.0 — 2026-12-31
 
 Renamed to **Softably Assay** and rebuilt on the Assay language server.
