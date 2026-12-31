@@ -41,6 +41,15 @@ runs:
         python -m pip install --upgrade pip
         pip install "${{ github.action_path }}"
 
+    - name: Build the Roslyn C# host (when .NET is available)
+      shell: bash
+      run: |
+        if command -v dotnet >/dev/null 2>&1; then
+          assay roslyn build || echo "::warning::Roslyn build failed; C# falls back to pattern checks."
+        else
+          echo "::notice::No .NET SDK on this runner; C# uses pattern checks. Add actions/setup-dotnet for the real compiler."
+        fi
+
     - name: Run Assay check
       shell: bash
       env:
