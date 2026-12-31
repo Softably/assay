@@ -60,6 +60,14 @@ TOOLS: List[Dict[str, Any]] = [
                     "description": "Language of the code.",
                 },
                 "file_name": {"type": "string", "description": "Optional file name, used in the report."},
+                "path": {
+                    "type": "string",
+                    "description": (
+                        "Optional path of the file inside the user's project. For C#, Assay then compiles "
+                        "the code with the project's other files and NuGet packages (.csproj), so types "
+                        "from other files are not reported as missing."
+                    ),
+                },
             },
             "required": ["code", "language"],
         },
@@ -90,14 +98,15 @@ def _diag(d) -> Dict[str, Any]:
     }
 
 
-def _verify(code: str, language: str, file_name: Optional[str] = None, scan_secrets: bool = True) -> Dict[str, Any]:
+def _verify(code: str, language: str, file_name: Optional[str] = None, scan_secrets: bool = True,
+            file_path: Optional[str] = None) -> Dict[str, Any]:
     from astrix.compiler.base import DiagnosticSeverity
     from astrix.compiler.factory import CompilerEngineFactory
     from astrix.compiler.security_sentry import SecuritySentry
 
     language = language.lower()
     engine = CompilerEngineFactory.get_engine(language)
-    result = engine.compile_and_analyze(code)
+    result = engine.analyze_file(code, file_path)
     diags = list(result.diagnostics)
     if scan_secrets:
         diags.extend(SecuritySentry().scan(code, language))
@@ -131,7 +140,9 @@ def _report(results: List[Dict[str, Any]]) -> str:
 
 
 def tool_verify_code(args: Dict[str, Any]) -> Dict[str, Any]:
-    res = _verify(args["code"], args["language"], args.get("file_name"))
+    path = args.get("path")
+    res = _verify(args["code"], args["language"], args.get("file_name") or (os.path.basename(path) if path else None),
+                  file_path=os.path.abspath(path) if path else None)
     return {"text": _report([res]), "data": res, "is_error": False}
 
 
@@ -158,7 +169,7 @@ def tool_check_path(args: Dict[str, Any]) -> Dict[str, Any]:
         with open(path, "r", encoding="utf-8", errors="replace") as fh:
             code = fh.read()
         rel = os.path.relpath(path, root) if os.path.isdir(root) else os.path.basename(path)
-        results.append(_verify(code, lang, rel, scan_secrets=not is_test_path(path)))
+        results.append(_verify(code, lang, rel, scan_secrets=not is_test_path(path), file_path=path))
     if not results:
         return {"text": "No supported source files found.", "data": {"files": []}, "is_error": False}
     return {"text": _report(results), "data": {"files": results}, "is_error": False}

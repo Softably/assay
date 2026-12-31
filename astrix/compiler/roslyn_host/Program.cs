@@ -6,6 +6,11 @@
 // Protocol: JSON lines over stdio (UTF-8), one request per line, one response per line.
 //   request : {"id": 1, "code": "...", "options": {"implicitUsings": false, "nullable": "enable",
 //              "aspNetCore": true, "references": ["C:/libs/Foo.dll"], "outputKind": "auto"}}
+//             Project mode (sent by the client when the file belongs to a .csproj):
+//             options also carry "path" (the checked file), "sources" (the project's other .cs
+//             files, read from disk), "globalUsings", "defines", "allowUnsafe" and "langVersion".
+//             The checked file is compiled together with the sources and only its own
+//             diagnostics are reported.
 //             {"id": 2, "cmd": "ping"}
 //   response: {"id": 1, "ok": true, "diagnostics": [...], "syntaxNodeCount": 42, ...}
 //             {"id": 1, "ok": false, "error": "..."}
@@ -47,6 +52,15 @@ internal static class Program
     };
 
     private static readonly ConcurrentDictionary<string, ImmutableArray<MetadataReference>> ReferenceCache = new();
+
+    // Parsed project files, reused while the file on disk is unchanged.
+    private static readonly ConcurrentDictionary<string, (DateTime Stamp, long Length, string OptionsKey, SyntaxTree Tree)> TreeCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    // The last project compilation; consecutive checks of files from one project reuse it.
+    private static (string Key, CSharpCompilation Compilation, Dictionary<string, SyntaxTree> Trees)? ProjectCache;
+
+    private const int MaxProjectSources = 5000;
 
     private static readonly string RoslynVersion =
         typeof(CSharpCompilation).Assembly.GetName().Version?.ToString() ?? "unknown";
@@ -121,24 +135,36 @@ internal static class Program
 
         bool implicitUsings = options["implicitUsings"]?.GetValue<bool>() ?? false;
         bool aspNetCore = options["aspNetCore"]?.GetValue<bool>() ?? true;
+        bool allowUnsafe = options["allowUnsafe"]?.GetValue<bool>() ?? false;
         string nullable = options["nullable"]?.GetValue<string>() ?? "enable";
         string outputKindOption = options["outputKind"]?.GetValue<string>() ?? "auto";
-        var extraReferences = (options["references"] as JsonArray)?
-            .Select(n => n?.GetValue<string>())
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Select(p => p!)
-            .ToArray() ?? Array.Empty<string>();
+        string? userPath = options["path"]?.GetValue<string>();
+        var extraReferences = StringArray(options["references"]);
+        var sources = StringArray(options["sources"]);
+        var globalUsingNamespaces = StringArray(options["globalUsings"]);
+        var defines = StringArray(options["defines"]);
+        bool projectMode = userPath != null && sources.Length > 0;
 
-        var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
-        var userTree = CSharpSyntaxTree.ParseText(code, parseOptions, path: "Snippet.cs");
-        var trees = new List<SyntaxTree> { userTree };
-        if (implicitUsings)
+        var languageVersion = LanguageVersion.Latest;
+        var langVersionText = options["langVersion"]?.GetValue<string>();
+        if (!string.IsNullOrWhiteSpace(langVersionText) && LanguageVersionFacts.TryParse(langVersionText, out var parsedVersion))
         {
-            var globalUsings = string.Join("\n", ImplicitUsingNamespaces.Select(ns => $"global using global::{ns};"));
-            trees.Add(CSharpSyntaxTree.ParseText(globalUsings, parseOptions, path: "ImplicitUsings.g.cs"));
+            languageVersion = parsedVersion;
         }
 
+        var parseOptions = new CSharpParseOptions(languageVersion, preprocessorSymbols: defines);
+        var userTreePath = userPath != null ? Path.GetFullPath(userPath) : "Snippet.cs";
+        var userTree = CSharpSyntaxTree.ParseText(code, parseOptions, path: userTreePath);
         var root = userTree.GetCompilationUnitRoot();
+
+        var usingNamespaces = new List<string>(globalUsingNamespaces);
+        if (implicitUsings) usingNamespaces.InsertRange(0, ImplicitUsingNamespaces);
+        SyntaxTree? globalUsingsTree = usingNamespaces.Count == 0
+            ? null
+            : CSharpSyntaxTree.ParseText(
+                string.Join("\n", usingNamespaces.Distinct(StringComparer.Ordinal).Select(ns => $"global using global::{ns};")),
+                parseOptions, path: "GlobalUsings.g.cs");
+
         bool hasTopLevelStatements = root.Members.OfType<GlobalStatementSyntax>().Any();
         OutputKind outputKind = outputKindOption switch
         {
@@ -156,17 +182,33 @@ internal static class Program
                 "annotations" => NullableContextOptions.Annotations,
                 _ => NullableContextOptions.Enable,
             },
-            allowUnsafe: false,
+            allowUnsafe: allowUnsafe,
             concurrentBuild: false);
 
         var references = GetReferences(aspNetCore, extraReferences, out var missingReferences);
-        var compilation = CSharpCompilation.Create("AstrixSnippet", trees, references, compilationOptions);
+
+        IEnumerable<Diagnostic> rawDiagnostics;
+        int projectSourceCount = 0;
+        if (projectMode)
+        {
+            var compilation = ProjectCompilation(sources, userTreePath, userTree, globalUsingsTree, parseOptions,
+                compilationOptions, references, out projectSourceCount);
+            // Only the checked file: syntax, declaration and method body diagnostics of that tree.
+            rawDiagnostics = compilation.GetSemanticModel(userTree).GetDiagnostics();
+        }
+        else
+        {
+            var trees = new List<SyntaxTree> { userTree };
+            if (globalUsingsTree != null) trees.Add(globalUsingsTree);
+            var compilation = CSharpCompilation.Create("AstrixSnippet", trees, references, compilationOptions);
+            rawDiagnostics = compilation.GetDiagnostics()
+                .Where(d => !d.Location.IsInSource || d.Location.SourceTree == userTree);
+        }
 
         var diagnostics = new JsonArray();
         int errorCount = 0, warningCount = 0, total = 0;
-        foreach (var diagnostic in compilation.GetDiagnostics()
+        foreach (var diagnostic in rawDiagnostics
                      .Where(d => d.Severity != DiagnosticSeverity.Hidden)
-                     .Where(d => !d.Location.IsInSource || d.Location.SourceTree == userTree)
                      .OrderBy(d => d.Location.SourceSpan.Start))
         {
             if (diagnostic.Severity == DiagnosticSeverity.Error) errorCount++;
@@ -202,9 +244,75 @@ internal static class Program
             ["syntaxNodeCount"] = root.DescendantNodesAndSelf().Count(),
             ["outputKind"] = outputKind == OutputKind.ConsoleApplication ? "console" : "library",
             ["missingReferences"] = missing,
+            ["projectMode"] = projectMode,
+            ["projectSources"] = projectSourceCount,
             ["elapsedMs"] = Math.Round(stopwatch.Elapsed.TotalMilliseconds, 3),
             ["roslynVersion"] = RoslynVersion,
         };
+    }
+
+    private static string[] StringArray(JsonNode? node) =>
+        (node as JsonArray)?
+            .Select(n => n?.GetValue<string>())
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => p!)
+            .ToArray() ?? Array.Empty<string>();
+
+    // Builds (or reuses) the compilation of the whole project, then swaps in the checked file's
+    // current text. Files are read from disk; a file that cannot be read is skipped.
+    private static CSharpCompilation ProjectCompilation(
+        string[] sources, string userTreePath, SyntaxTree userTree, SyntaxTree? globalUsingsTree,
+        CSharpParseOptions parseOptions, CSharpCompilationOptions compilationOptions,
+        ImmutableArray<MetadataReference> references, out int sourceCount)
+    {
+        var optionsKey = string.Join(";", parseOptions.LanguageVersion, string.Join(",", parseOptions.PreprocessorSymbolNames));
+        var files = sources
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(p => !string.Equals(p, userTreePath, StringComparison.OrdinalIgnoreCase))
+            .Take(MaxProjectSources)
+            .ToList();
+
+        var trees = new Dictionary<string, SyntaxTree>(StringComparer.OrdinalIgnoreCase);
+        var keyBuilder = new StringBuilder(optionsKey);
+        keyBuilder.Append('|').Append(compilationOptions.OutputKind).Append('|').Append(compilationOptions.NullableContextOptions)
+            .Append('|').Append(compilationOptions.AllowUnsafe).Append('|').Append(references.Length)
+            .Append('|').Append(globalUsingsTree?.ToString() ?? "");
+        foreach (var file in files)
+        {
+            var info = new FileInfo(file);
+            if (!info.Exists) continue;
+            var stamp = info.LastWriteTimeUtc;
+            if (!TreeCache.TryGetValue(file, out var cached) || cached.Stamp != stamp || cached.Length != info.Length ||
+                cached.OptionsKey != optionsKey)
+            {
+                string text;
+                try { text = File.ReadAllText(file); }
+                catch (IOException) { continue; }
+                catch (UnauthorizedAccessException) { continue; }
+                cached = (stamp, info.Length, optionsKey, CSharpSyntaxTree.ParseText(text, parseOptions, path: file));
+                TreeCache[file] = cached;
+            }
+            trees[file] = cached.Tree;
+            keyBuilder.Append('|').Append(file).Append('@').Append(stamp.Ticks).Append(':').Append(info.Length);
+        }
+        sourceCount = trees.Count;
+
+        var key = keyBuilder.ToString();
+        CSharpCompilation baseCompilation;
+        var cache = ProjectCache;
+        if (cache.HasValue && cache.Value.Key == key)
+        {
+            baseCompilation = cache.Value.Compilation;
+        }
+        else
+        {
+            var all = new List<SyntaxTree>(trees.Values);
+            if (globalUsingsTree != null) all.Add(globalUsingsTree);
+            baseCompilation = CSharpCompilation.Create("AssayProject", all, references, compilationOptions);
+            ProjectCache = (key, baseCompilation, trees);
+        }
+        return baseCompilation.AddSyntaxTrees(userTree);
     }
 
     private static ImmutableArray<MetadataReference> GetReferences(bool aspNetCore, string[] extra, out List<string> missing)

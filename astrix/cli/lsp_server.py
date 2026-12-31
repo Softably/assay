@@ -6,6 +6,7 @@ Connects with Cursor, Windsurf, VS Code, Zed, and Neovim to provide
 real-time Layer 2 AST compiler validation and security diagnostics on save / edit.
 """
 
+import os
 import sys
 import json
 import logging
@@ -87,7 +88,13 @@ class AstrixLanguageServer:
         # Determine language from uri
         ext = uri.split(".")[-1].lower() if "." in uri else "py"
         engine = CompilerEngineFactory.get_engine(ext)
-        comp_res = engine.compile_and_analyze(text)
+        file_path = None
+        if uri.startswith("file://"):
+            from urllib.parse import unquote, urlparse
+            file_path = unquote(urlparse(uri).path)
+            if os.name == "nt" and len(file_path) > 2 and file_path[0] == "/" and file_path[2] == ":":
+                file_path = file_path[1:]
+        comp_res = engine.analyze_file(text, file_path)
         sec_diags = self.security_sentry.scan(text, ext)
 
         all_diags = comp_res.diagnostics + sec_diags

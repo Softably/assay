@@ -263,10 +263,20 @@ class RoslynCSharpEngine(BaseCompilerEngine):
         self.options = options
 
     def compile_and_analyze(self, code: str) -> CompilationResult:
+        return self.analyze_file(code, None)
+
+    def analyze_file(self, code: str, file_path: Optional[str] = None) -> CompilationResult:
         from astrix.compiler.roslyn_client import RoslynHost, RoslynUnavailableError, default_options
+        from astrix.compiler.csharp_project import context_for_file
 
         start_time = time.perf_counter()
-        response = RoslynHost.shared().analyze(code, self.options if self.options is not None else default_options())
+        options = self.options if self.options is not None else default_options()
+        project = None if self.options is not None else context_for_file(file_path)
+        if project is not None:
+            project_options = project.host_options(file_path)
+            project_options["references"] = list(project_options["references"]) + list(options.get("references", []))
+            options = project_options
+        response = RoslynHost.shared().analyze(code, options)
         if not response.get("ok"):
             raise RoslynUnavailableError(f"Roslyn host error: {response.get('error', 'unknown')}")
 
@@ -290,6 +300,11 @@ class RoslynCSharpEngine(BaseCompilerEngine):
                            message=f"Only the first {len(response.get('diagnostics', []))} diagnostics are shown "
                                    f"({response.get('errorCount', 0)} errors in total).",
                            severity=DiagnosticSeverity.INFO)
+            )
+        for note in (project.notes if project is not None else []):
+            diagnostics.append(
+                Diagnostic(line=0, column=0, code="ASSAY_PROJECT_CONTEXT", message=note,
+                           severity=DiagnosticSeverity.WARNING)
             )
         for missing in response.get("missingReferences", []):
             diagnostics.append(
@@ -319,6 +334,9 @@ class CSharpCompilerEngine(BaseCompilerEngine):
         self.last_backend: Optional[str] = None
 
     def compile_and_analyze(self, code: str) -> CompilationResult:
+        return self.analyze_file(code, None)
+
+    def analyze_file(self, code: str, file_path: Optional[str] = None) -> CompilationResult:
         from astrix.compiler.roslyn_client import RoslynUnavailableError
 
         if self.mode == "pattern":
@@ -326,7 +344,7 @@ class CSharpCompilerEngine(BaseCompilerEngine):
             return PatternCSharpEngine().compile_and_analyze(code)
 
         try:
-            result = RoslynCSharpEngine().compile_and_analyze(code)
+            result = RoslynCSharpEngine().analyze_file(code, file_path)
             self.last_backend = "roslyn"
             return result
         except RoslynUnavailableError as exc:

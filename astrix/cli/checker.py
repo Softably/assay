@@ -144,7 +144,7 @@ def run_local_code_check(
                 code_content = f.read()
 
             engine = CompilerEngineFactory.get_engine(lang)
-            comp_res: CompilationResult = engine.compile_and_analyze(code_content)
+            comp_res: CompilationResult = engine.analyze_file(code_content, file_path)
             sec_diags = security_sentry.scan(code_content, lang) if (is_pro and not is_test_path(file_path)) else []
             comp_res.diagnostics.extend(sec_diags)
 
