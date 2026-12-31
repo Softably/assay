@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.astrix-project/assay",
+  "title": "Softably Assay",
+  "description": "Check AI-written code locally before saving: real C# (Roslyn) and Python checks plus a security scan.",
+  "websiteUrl": "https://docs.softably.tech/en/assay",
+  "repository": {
+    "url": "https://github.com/astrix-project/astrix-ai",
+    "source": "github"
+  },
+  "version": "1.1.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "softably-assay",
+      "version": "1.1.1",
+      "runtimeHint": "uvx",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

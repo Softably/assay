@@ -1,6 +1,6 @@
-name: 'Astrix AI — Deterministic Code Guard'
-description: 'Zero-server-cost local AST & compiler verification eliminating syntax, type, and SQL schema hallucinations in CI/CD pipelines.'
-author: 'Astrix AI Team'
+name: 'Softably Assay'
+description: 'Check AI-written code in CI with real compilers and a security scan.'
+author: 'Softably'
 branding:
   icon: 'shield'
   color: 'cyan'
@@ -15,7 +15,7 @@ inputs:
     required: false
     default: 'false'
   pr-review:
-    description: 'Post automated AST determinism and security review comments to pull requests'
+    description: 'Post the check and security results as a pull request comment'
     required: false
     default: 'true'
 
@@ -27,18 +27,18 @@ runs:
       with:
         python-version: '3.11'
 
-    - name: Install Astrix Code Engine
+    - name: Install Softably Assay
       shell: bash
       run: |
         python -m pip install --upgrade pip
-        pip install astrix-code
+        pip install "${{ github.action_path }}"
 
-    - name: Run Astrix Determinism AST Verification
+    - name: Run Assay check
       shell: bash
       run: |
-        astrix check "${{ inputs.path }}"
+        assay check "${{ inputs.path }}"
 
-    - name: Run Astrix PR Review Bot
+    - name: Run Assay PR review
       if: github.event_name == 'pull_request' && inputs.pr-review == 'true'
       shell: bash
       env:
@@ -46,4 +46,4 @@ runs:
         GITHUB_REPOSITORY: ${{ github.repository }}
         GITHUB_EVENT_PATH: ${{ github.event_path }}
       run: |
-        astrix-pr-bot
+        assay-pr-bot
