@@ -3,15 +3,17 @@
 Checks your code **while you type**, on your own machine, and shows the problems in the editor and the **Problems** panel. Built for code written with AI assistants, useful for any code.
 
 - **C#:** real Roslyn compilation. Inside a project, the file is compiled with the project's other files and NuGet packages, so there are no false "type not found" errors.
-- **Python:** syntax and undefined names.
+- **Python:** syntax and undefined names, plus type errors from mypy or pyright when the project uses one.
+- **TypeScript / JavaScript:** real compiler errors from `tsc`, using the project's `tsconfig.json`.
+- **Go:** `go build` and `go vet`. **Rust:** `cargo check`, or `rustc` for a single file.
+- **SQL:** unbalanced parentheses, JOIN without ON, UPDATE/DELETE without WHERE; optionally compiled against your own SQL Server.
 - **Security:** leaked keys, `eval`/`exec`, string-built SQL, unsafe deserialization, shell injection.
-- **TypeScript / JavaScript:** bracket balance only (no type checking yet).
 
 No code leaves your computer.
 
 ## Requirements
 
-1. Python 3.9+ with Assay 1.4.0 or newer:
+1. Python 3.9+ with Assay 1.5.0 or newer (1.4 works, without the TypeScript, Go, Rust and type checks):
 
    ```bash
    pip install -U softably-assay
@@ -22,6 +24,8 @@ No code leaves your computer.
    ```bash
    assay roslyn build
    ```
+
+3. For the other languages, the tools you already use: `tsc` (the project's `node_modules` is enough), `go`, `cargo`/`rustc`, and `mypy` or `pyright` for Python type checks. A language whose tool is missing gets a basic bracket check only.
 
 If the extension can't find the package, it shows the install command. If you use a virtual environment, set `assay.pythonPath` to its interpreter.
 

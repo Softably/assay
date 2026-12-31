@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 — 2026-12-31
+
+- Describes the checks that softably-assay 1.5 adds: TypeScript (tsc), Go, Rust, SQL and Python type errors (mypy/pyright). No change in the extension's code; it still works with softably-assay 1.4 or newer.
+
 ## 1.4.0 — 2026-12-31
 
 - Uses the renamed `assay` Python module; needs softably-assay 1.4.0 or newer. The old `astrix.pythonPath` setting is no longer read; use `assay.pythonPath`.
