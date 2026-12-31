@@ -37,7 +37,7 @@ class McpProtocolTests(unittest.TestCase):
         self.assertEqual(out[0]["result"]["protocolVersion"], "2025-06-18")
         self.assertEqual(out[0]["result"]["serverInfo"]["name"], "softably-assay")
         names = {t["name"] for t in out[1]["result"]["tools"]}
-        self.assertEqual(names, {"verify_code", "check_path"})
+        self.assertEqual(names, {"verify_code", "check_path", "run_tests"})
 
     def test_unknown_protocol_version_falls_back(self):
         out = rpc([{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "1999-01-01"}}])

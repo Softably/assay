@@ -171,6 +171,14 @@ def main():
     ros_build.add_argument("--force", action="store_true", help="Rebuild even if a build already exists")
     ros_sub.add_parser("status", help="Show whether C# checks run on Roslyn or the pattern fallback")
 
+    # Command 16: assay run-tests (the project's own tests, failures only)
+    rt_parser = subparsers.add_parser("run-tests", help="Run the project's own tests (pytest/unittest, dotnet test, npm test) and show only the failures")
+    rt_parser.add_argument("path", nargs="?", default=".", help="File or folder inside the project (default: current folder)")
+    rt_parser.add_argument("-k", "--filter", dest="test_filter", default=None, help="Only these tests (pytest -k / dotnet --filter)")
+    rt_parser.add_argument("--timeout", type=int, default=None, help="Seconds before the run is stopped (default 300)")
+    rt_parser.add_argument("--framework", choices=["python", "dotnet", "npm"], default=None, help="Force a runner instead of detecting it")
+    rt_parser.add_argument("--json", action="store_true", help="Print the result as JSON")
+
     args = parser.parse_args()
 
     if not args.command:
@@ -359,6 +367,15 @@ def main():
 
     elif args.command == "roslyn":
         sys.exit(run_roslyn_cmd(args))
+
+    elif args.command == "run-tests":
+        from astrix.core.test_runner import format_report, run_tests
+        run = run_tests(args.path, test_filter=args.test_filter, timeout=args.timeout, framework=args.framework)
+        if args.json:
+            print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
+        else:
+            print(format_report(run))
+        sys.exit(0 if run.ok else 1)
 
     elif args.command == "license":
         from astrix.core.license_manager import AstrixLicenseManager

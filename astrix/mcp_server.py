@@ -7,6 +7,8 @@ they write before it is saved:
   verify_code  Check a code snippet: real compiler (Roslyn for C#), name/scope analysis for
                Python, and the security scan. Returns every problem with its line number.
   check_path   Check a file or a folder on disk the same way `assay check` does.
+  run_tests    Run the project's own tests (pytest/unittest, dotnet test, npm test) and return
+               only the failing tests with file, line and message.
 
 The server speaks MCP's JSON-RPC over stdin/stdout, one message per line, with no extra
 dependencies. Everything runs on this machine; no code is sent anywhere.
@@ -82,6 +84,29 @@ TOOLS: List[Dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {"path": {"type": "string", "description": "File or folder path."}},
+            "required": ["path"],
+        },
+    },
+    {
+        "name": "run_tests",
+        "title": "Run the project's tests with Softably Assay",
+        "description": (
+            "Run the user's existing tests for the project that contains `path` and return PASS, or FAIL "
+            "with each failing test, its file and line, the assertion message and a short trace. "
+            "Detects pytest (or unittest), dotnet test (.csproj/.sln) and npm test. Use it after "
+            "verify_code passes, fix the code, and run it again until it passes. The tests run on this "
+            "machine as the user's own code."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "A file or folder inside the project."},
+                "filter": {
+                    "type": "string",
+                    "description": "Optional: only run matching tests (pytest -k expression / dotnet --filter).",
+                },
+                "timeout": {"type": "integer", "description": "Optional: seconds before stopping (default 300)."},
+            },
             "required": ["path"],
         },
     },
@@ -175,7 +200,14 @@ def tool_check_path(args: Dict[str, Any]) -> Dict[str, Any]:
     return {"text": _report(results), "data": {"files": results}, "is_error": False}
 
 
-HANDLERS = {"verify_code": tool_verify_code, "check_path": tool_check_path}
+def tool_run_tests(args: Dict[str, Any]) -> Dict[str, Any]:
+    from astrix.core.test_runner import format_report, run_tests
+
+    run = run_tests(args["path"], test_filter=args.get("filter"), timeout=args.get("timeout"))
+    return {"text": format_report(run), "data": run.to_dict(), "is_error": False}
+
+
+HANDLERS = {"verify_code": tool_verify_code, "check_path": tool_check_path, "run_tests": tool_run_tests}
 
 
 class Server:
@@ -209,7 +241,8 @@ class Server:
                 "serverInfo": {"name": SERVER_NAME, "title": "Softably Assay", "version": __version__},
                 "instructions": (
                     "Use verify_code on every piece of code you write before saving it, and fix "
-                    "everything it reports until it returns PASS. Use check_path for existing files."
+                    "everything it reports until it returns PASS. Use check_path for existing files. "
+                    "After a change compiles, use run_tests to run the project's tests and fix what fails."
                 ),
             })
         elif method == "ping":

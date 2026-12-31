@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0 — 2026-12-31
+
+First release as **Softably Assay** (`pip install softably-assay`). The old `astrix*` commands and `ASTRIX_*` variables still work.
+
+### Added
+- **MCP server** (`assay-mcp`, or `uvx softably-assay`): `verify_code`, `check_path` and `run_tests` tools for Claude Code, Cursor and other MCP clients.
+- **Test-feedback loop:** `assay run-tests [path]` and the `run_tests` MCP tool run the project's own tests (pytest, or unittest when pytest is missing; `dotnet test`; `npm test`) and return only the failing tests with file, line, message and a short trace. A C# test project that does not build reports its compiler errors instead.
+- **C# project mode:** inside a project, Roslyn reads the nearest `.csproj` (target framework, implicit usings, NuGet packages from `obj/project.assets.json`, project references) and compiles the file with the other project sources, so types from other files and packages are no longer reported as missing.
+- `assay check --staged` and `.assayignore`; the pre-commit hook only checks staged files.
+
+### Changed
+- Python 3.9+ is required.
+- The GitHub Action installs Assay from its own checkout.
+
 ## 1.1.1 — 2026-12-23
 
 ### Security
