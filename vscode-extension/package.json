@@ -1,5 +1,5 @@
 {
-  "name": "softably-assay",
+  "name": "softably-assay-vscode",
   "displayName": "Softably Assay",
   "description": "Checks AI-written and hand-written code as you type, on your own machine: real compilers and type checkers for C#, Python, TypeScript, Go, Rust and SQL, plus a security scan.",
   "version": "1.5.1",
