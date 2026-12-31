@@ -47,10 +47,12 @@ TOOLS: List[Dict[str, Any]] = [
         "name": "verify_code",
         "title": "Verify code with Softably Assay",
         "description": (
-            "Verify a piece of code before saving it. Compiles C# with the real Roslyn compiler, "
-            "checks Python for syntax and undefined names, and scans for leaked secrets and risky "
-            "calls (eval, string-built SQL, unsafe deserialization). Returns PASS, or FAIL with "
-            "every problem and its line number. Call it again after fixing until it passes."
+            "Verify a piece of code before saving it. Compiles C# with the real Roslyn compiler; "
+            "checks Python for syntax and undefined names (plus mypy/pyright type errors when "
+            "installed); uses tsc, cargo/rustc and go for TypeScript, Rust and Go when installed; "
+            "checks SQL statements; and scans for leaked secrets and risky calls (eval, string-built "
+            "SQL, unsafe deserialization). Returns PASS, or FAIL with every problem and its line "
+            "number. Call it again after fixing until it passes."
         ),
         "inputSchema": {
             "type": "object",
@@ -65,9 +67,10 @@ TOOLS: List[Dict[str, Any]] = [
                 "path": {
                     "type": "string",
                     "description": (
-                        "Optional path of the file inside the user's project. For C#, Assay then compiles "
-                        "the code with the project's other files and NuGet packages (.csproj), so types "
-                        "from other files are not reported as missing."
+                        "Optional path of the file inside the user's project. Assay then checks the code "
+                        "with its project: C# with the .csproj, its other files and NuGet packages; Python "
+                        "with the project's mypy/pyright settings; TypeScript, Rust and Go with tsconfig, "
+                        "Cargo.toml or go.mod (those three read saved files, so save first)."
                     ),
                 },
             },

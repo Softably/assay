@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.0 — 2026-12-31
+
+### Added
+- Python: type errors from mypy or pyright in projects that configure one; MCP `verify_code` without a path uses mypy (else pyright) when installed. Unsaved buffers are checked with mypy `--shadow-file`.
+- TypeScript/JavaScript: real compiler errors from tsc (project `tsconfig.json`/`jsconfig.json`, or strict defaults for a single file).
+- Rust: `cargo check` for the crate, or `rustc` for a single file.
+- Go: `go build` (every compile error) then `go vet`, for the module or a single file.
+- Unsaved code inside a tsconfig, Cargo or Go module project (an MCP call for a file not written yet, an editor buffer) is compiled on its own, with a note; the full project check runs on save.
+- Tools are found in the project first (`node_modules/.bin`, `.venv`), then on PATH; without them the built-in checks run as before. Settings: `ASSAY_PYTHON_TYPECHECK`, `ASSAY_TS_TYPECHECK`, `ASSAY_RUST_CHECK`, `ASSAY_GO_CHECK`, `ASSAY_TOOL_TIMEOUT`.
+- `assay check` runs each tool once per project, not once per file.
+- Reports name the engine each file was checked with.
+
+### Changed
+- SQL engine rewritten: checks run per statement and ignore strings and comments (a `'('` inside a string, `JOIN ... USING`, or an ON on the next line no longer give false errors; a DELETE without WHERE is no longer hidden by a WHERE in another statement). New SQL005 for a comma before FROM/WHERE.
+- Sandbox: container start-up time is no longer charged to the code's time limit (a cold first container could time out clean code).
+- The live SQL Server check is opt-in (`ASSAY_SQL_CONNECTION`). Before, it connected to `.\SQLEXPRESS` / `AstrixDB` on its own whenever pyodbc was installed.
+
 ## 1.4.0 — 2026-12-31
 
 ### Changed (breaking)

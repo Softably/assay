@@ -14,6 +14,7 @@ import time
 from typing import List, Dict, Any, Optional, Tuple
 
 from assay import __version__
+from assay.compiler import external_checkers
 from assay.compiler.factory import CompilerEngineFactory
 from assay.compiler.base import CompilationResult, DiagnosticSeverity
 from assay.compiler.security_sentry import SecuritySentry, is_test_path
@@ -133,58 +134,60 @@ def run_check(
     from assay.core.license_manager import AssayLicenseManager
     is_pro = AssayLicenseManager.has_pro_access()
 
-    for file_path, lang in files_to_scan:
-        rel_path = os.path.relpath(file_path, target_path) if os.path.isdir(target_path) else os.path.basename(file_path)
+    # Each project-wide tool (mypy, tsc, cargo) runs once for all files instead of once per file.
+    with external_checkers.batch([p for p, _ in files_to_scan]):
+        for file_path, lang in files_to_scan:
+            rel_path = os.path.relpath(file_path, target_path) if os.path.isdir(target_path) else os.path.basename(file_path)
 
-        # Free Community Tier gates: C# Roslyn and SQL Compiler checks require Developer Pro
-        if lang in ("csharp", "sql") and not is_pro:
-            print(f"  [🔒 PRO] {rel_path} ({lang.upper()}) → C# Roslyn & SQL derin denetimi Developer Pro lisansı gerektirir.")
-            print(f"           Aktifleştirmek için: assay license activate <LISANS_ANAHTARI>")
-            report.files.append({"file": rel_path, "language": lang, "is_success": False, "duration_ms": 0.0,
-                                 "errors": 1, "warnings": 0, "locked": True, "diagnostics": []})
-            report.errors += 1
-            continue
+            # Free Community Tier gates: C# Roslyn and SQL Compiler checks require Developer Pro
+            if lang in ("csharp", "sql") and not is_pro:
+                print(f"  [🔒 PRO] {rel_path} ({lang.upper()}) → C# Roslyn & SQL derin denetimi Developer Pro lisansı gerektirir.")
+                print(f"           Aktifleştirmek için: assay license activate <LISANS_ANAHTARI>")
+                report.files.append({"file": rel_path, "language": lang, "is_success": False, "duration_ms": 0.0,
+                                     "errors": 1, "warnings": 0, "locked": True, "diagnostics": []})
+                report.errors += 1
+                continue
 
-        try:
-            with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-                code_content = f.read()
+            try:
+                with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+                    code_content = f.read()
 
-            engine = CompilerEngineFactory.get_engine(lang)
-            comp_res: CompilationResult = engine.analyze_file(code_content, file_path)
-            sec_diags = security_sentry.scan(code_content, lang) if (is_pro and not is_test_path(file_path)) else []
-            diagnostics = policy.apply(list(comp_res.diagnostics) + list(sec_diags))
+                engine = CompilerEngineFactory.get_engine(lang)
+                comp_res: CompilationResult = engine.analyze_file(code_content, file_path)
+                sec_diags = security_sentry.scan(code_content, lang) if (is_pro and not is_test_path(file_path)) else []
+                diagnostics = policy.apply(list(comp_res.diagnostics) + list(sec_diags))
 
-            errs = [d for d in diagnostics if d.severity == DiagnosticSeverity.ERROR]
-            warns = [d for d in diagnostics if d.severity == DiagnosticSeverity.WARNING]
+                errs = [d for d in diagnostics if d.severity == DiagnosticSeverity.ERROR]
+                warns = [d for d in diagnostics if d.severity == DiagnosticSeverity.WARNING]
 
-            if errs:
-                print(f"  [✘] {rel_path} ({lang.upper()}) → {len(errs)} Error(s) | {comp_res.execution_time_ms:.1f}ms")
-                for d in errs:
-                    print(f"      • Line {d.line}:{d.column} [{d.code}] {d.message}")
-            elif warns:
-                print(f"  [!] {rel_path} ({lang.upper()}) → {len(warns)} Warning(s) | {comp_res.execution_time_ms:.1f}ms")
-                if verbose:
-                    for d in warns:
+                if errs:
+                    print(f"  [✘] {rel_path} ({lang.upper()}) → {len(errs)} Error(s) | {comp_res.execution_time_ms:.1f}ms")
+                    for d in errs:
                         print(f"      • Line {d.line}:{d.column} [{d.code}] {d.message}")
-            else:
-                print(f"  [✔] {rel_path} ({lang.upper()}) → Verified Clean ({comp_res.execution_time_ms:.1f}ms)")
+                elif warns:
+                    print(f"  [!] {rel_path} ({lang.upper()}) → {len(warns)} Warning(s) | {comp_res.execution_time_ms:.1f}ms")
+                    if verbose:
+                        for d in warns:
+                            print(f"      • Line {d.line}:{d.column} [{d.code}] {d.message}")
+                else:
+                    print(f"  [✔] {rel_path} ({lang.upper()}) → Verified Clean ({comp_res.execution_time_ms:.1f}ms)")
 
-            report.errors += len(errs)
-            report.warnings += len(warns)
-            report.files.append({
-                "file": rel_path.replace(os.sep, "/"),
-                "language": lang,
-                "engine": getattr(engine, "last_backend", None) or type(engine).__name__.replace("CompilerEngine", "").lower(),
-                "sha256": sha256_text(code_content),
-                "is_success": not errs,
-                "duration_ms": round(comp_res.execution_time_ms, 1),
-                "errors": len(errs),
-                "warnings": len(warns),
-                "diagnostics": [_diag_dict(d) for d in diagnostics],
-            })
+                report.errors += len(errs)
+                report.warnings += len(warns)
+                report.files.append({
+                    "file": rel_path.replace(os.sep, "/"),
+                    "language": lang,
+                    "engine": getattr(engine, "last_backend", None) or type(engine).__name__.replace("CompilerEngine", "").lower(),
+                    "sha256": sha256_text(code_content),
+                    "is_success": not errs,
+                    "duration_ms": round(comp_res.execution_time_ms, 1),
+                    "errors": len(errs),
+                    "warnings": len(warns),
+                    "diagnostics": [_diag_dict(d) for d in diagnostics],
+                })
 
-        except Exception as err:
-            print(f"  [!] Error reading file '{rel_path}': {err}")
+            except Exception as err:
+                print(f"  [!] Error reading file '{rel_path}': {err}")
 
     report.duration_ms = (time.perf_counter() - start_time) * 1000
     report.passed = not policy.failed(report.errors, report.warnings)
