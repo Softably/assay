@@ -24,6 +24,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install .  # this checkout, not the published PyPI release
 
+      - name: Set up .NET (for the Roslyn C# compiler)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build the Roslyn C# host
+        run: assay roslyn build
+
       - name: Execute Astrix Determinism Compiler Guard
         run: |
           astrix check .

@@ -26,12 +26,12 @@ jobs:
       - name: Install package from this checkout
         run: |
           python -m pip install --upgrade pip
-          pip install .
+          pip install . pytest
 
       # GitHub-hosted Ubuntu runners have a Docker daemon, so the sandbox tests
       # run against real containers here (they are skipped locally without one).
       - name: Run unit tests
-        run: python -m unittest discover -s tests -v
+        run: python -m pytest tests -v
 
   extension:
     name: VS Code extension

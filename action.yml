@@ -1,6 +1,6 @@
-name: 'Astrix AI — Deterministic Code Guard'
-description: 'Zero-server-cost local AST & compiler verification eliminating syntax, type, and SQL schema hallucinations in CI/CD pipelines.'
-author: 'Astrix AI Team'
+name: 'Softably Assay'
+description: 'Check AI-written code in CI with real compilers and a security scan.'
+author: 'Softably'
 branding:
   icon: 'shield'
   color: 'cyan'
@@ -14,8 +14,16 @@ inputs:
     description: 'Fail the pipeline on compiler warnings'
     required: false
     default: 'false'
+  sarif:
+    description: 'Write a SARIF file (for GitHub code scanning) to this path, e.g. assay.sarif'
+    required: false
+    default: ''
+  audit:
+    description: 'Write an audit record to this path (.md for Markdown, otherwise JSON)'
+    required: false
+    default: ''
   pr-review:
-    description: 'Post automated AST determinism and security review comments to pull requests'
+    description: 'Post the check and security results as a pull request comment'
     required: false
     default: 'true'
 
@@ -27,18 +35,34 @@ runs:
       with:
         python-version: '3.11'
 
-    - name: Install Astrix Code Engine
+    - name: Install Softably Assay
       shell: bash
       run: |
         python -m pip install --upgrade pip
-        pip install astrix-code
+        pip install "${{ github.action_path }}"
 
-    - name: Run Astrix Determinism AST Verification
+    - name: Build the Roslyn C# host (when .NET is available)
       shell: bash
       run: |
-        astrix check "${{ inputs.path }}"
+        if command -v dotnet >/dev/null 2>&1; then
+          assay roslyn build || echo "::warning::Roslyn build failed; C# falls back to pattern checks."
+        else
+          echo "::notice::No .NET SDK on this runner; C# uses pattern checks. Add actions/setup-dotnet for the real compiler."
+        fi
 
-    - name: Run Astrix PR Review Bot
+    - name: Run Assay check
+      shell: bash
+      env:
+        ASSAY_PATH: ${{ inputs.path }}
+        ASSAY_SARIF: ${{ inputs.sarif }}
+        ASSAY_AUDIT: ${{ inputs.audit }}
+      run: |
+        args=("$ASSAY_PATH")
+        if [ -n "$ASSAY_SARIF" ]; then args+=(--format sarif --output "$ASSAY_SARIF"); fi
+        if [ -n "$ASSAY_AUDIT" ]; then args+=(--audit "$ASSAY_AUDIT"); fi
+        assay check "${args[@]}"
+
+    - name: Run Assay PR review
       if: github.event_name == 'pull_request' && inputs.pr-review == 'true'
       shell: bash
       env:
@@ -46,4 +70,4 @@ runs:
         GITHUB_REPOSITORY: ${{ github.repository }}
         GITHUB_EVENT_PATH: ${{ github.event_path }}
       run: |
-        astrix-pr-bot
+        assay-pr-bot

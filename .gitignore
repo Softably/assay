@@ -71,3 +71,10 @@ desktop.ini
 
 # VS Code extension packages (build output)
 *.vsix
+
+# 7. Roslyn host build output (built into ~/.astrix/roslyn by `astrix roslyn build`)
+astrix/compiler/roslyn_host/bin/
+astrix/compiler/roslyn_host/obj/
+
+# VS Code extension dependencies (installed with npm install)
+vscode-extension/node_modules/

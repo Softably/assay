@@ -75,3 +75,10 @@ class BaseCompilerEngine(ABC):
         Returns a CompilationResult containing all discovered diagnostics.
         """
         pass
+
+    def analyze_file(self, code: str, file_path: Optional[str] = None) -> CompilationResult:
+        """
+        Like compile_and_analyze, for code that belongs to `file_path` on disk. Engines that can use
+        the surrounding project (C#: the .csproj, its other files and NuGet packages) override this.
+        """
+        return self.compile_and_analyze(code)

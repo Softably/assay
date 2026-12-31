@@ -1,118 +1,110 @@
 {
   "name": "astrix-vscode-extension",
-  "displayName": "Astrix AI — Local Deterministic Code Guard",
-  "description": "Local syntax, scope and security checks for Python, C#, TypeScript/JavaScript and SQL, shown in the Problems panel.",
-  "version": "1.1.1",
+  "displayName": "Softably Assay",
+  "description": "Checks AI-written and hand-written code as you type: real C# compiler (Roslyn), Python checks and a security scan, on your own machine.",
+  "version": "1.3.0",
   "publisher": "AstrixCode",
   "icon": "icon.png",
+  "license": "MIT",
   "engines": {
-    "vscode": "^1.75.0"
+    "vscode": "^1.82.0"
   },
   "categories": [
     "Linters",
-    "Programming Languages"
+    "Programming Languages",
+    "Testing"
+  ],
+  "keywords": [
+    "ai",
+    "csharp",
+    "roslyn",
+    "python",
+    "security",
+    "lint",
+    "mcp"
   ],
   "activationEvents": [
     "onLanguage:python",
     "onLanguage:csharp",
     "onLanguage:typescript",
+    "onLanguage:typescriptreact",
     "onLanguage:javascript",
+    "onLanguage:javascriptreact",
     "onLanguage:sql",
     "onLanguage:go",
-    "onLanguage:rust",
-    "onView:astrix.sidebarView"
+    "onLanguage:rust"
   ],
   "main": "./extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "astrix.checkFile",
-        "title": "Astrix: Verify Current File (Local AST)",
-        "category": "Astrix AI"
+        "command": "assay.checkWorkspace",
+        "title": "Check Workspace",
+        "category": "Assay"
       },
       {
-        "command": "astrix.checkWorkspace",
-        "title": "Astrix: Verify Workspace",
-        "category": "Astrix AI"
+        "command": "assay.runTests",
+        "title": "Run Tests (show failures)",
+        "category": "Assay"
       },
       {
-        "command": "astrix.selfHealSelection",
-        "title": "Astrix: Self-Heal Code Selection (coming soon)",
-        "category": "Astrix AI"
+        "command": "assay.writeAudit",
+        "title": "Write Audit Report",
+        "category": "Assay"
       },
       {
-        "command": "astrix.auditPerformance",
-        "title": "Astrix: Run Code Health & Performance Audit",
-        "category": "Astrix AI"
+        "command": "assay.restartServer",
+        "title": "Restart Language Server",
+        "category": "Assay"
       },
       {
-        "command": "astrix.undoSnapshot",
-        "title": "Astrix: Time-Travel Undo Last AI Mutation",
-        "category": "Astrix AI"
-      },
-      {
-        "command": "astrix.showGraph",
-        "title": "Astrix: Inspect Cross-File Symbol Dependency Graph",
-        "category": "Astrix AI"
+        "command": "assay.showOutput",
+        "title": "Show Output",
+        "category": "Assay"
       }
     ],
-    "menus": {
-      "editor/context": [
-        {
-          "command": "astrix.auditPerformance",
-          "group": "astrix@2"
-        },
-        {
-          "command": "astrix.checkFile",
-          "group": "astrix@3"
-        }
-      ]
-    },
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "astrix-sidebar-view",
-          "title": "Astrix AI",
-          "icon": "$(shield)"
-        }
-      ]
-    },
-    "views": {
-      "astrix-sidebar-view": [
-        {
-          "type": "webview",
-          "id": "astrix.sidebarView",
-          "name": "Astrix Intelligence Guard"
-        }
-      ]
-    },
     "configuration": {
-      "title": "Astrix AI",
+      "title": "Softably Assay",
       "properties": {
-        "astrix.pythonPath": {
+        "assay.pythonPath": {
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "description": "Python interpreter that has the astrix-code package installed. Empty uses 'python' on Windows and 'python3' elsewhere."
+          "description": "Python interpreter that has the softably-assay package installed. Empty uses 'python' on Windows and 'python3' elsewhere."
         },
-        "astrix.checkOnSave": {
+        "assay.liveChecks": {
           "type": "boolean",
           "default": true,
-          "description": "Verify supported files automatically when they are saved."
+          "description": "Check files while you type (after a short pause). When off, files are checked on open and save."
         },
-        "astrix.enableInlineCompletion": {
+        "assay.debounceMs": {
+          "type": "number",
+          "default": 500,
+          "minimum": 0,
+          "description": "Pause in typing (milliseconds) before a live check runs."
+        },
+        "assay.scanSecrets": {
           "type": "boolean",
-          "default": false,
-          "markdownDescription": "**Experimental.** Show a few fixed local snippet completions. These are not AI-generated suggestions."
+          "default": true,
+          "description": "Scan for leaked keys and risky calls (eval, string-built SQL...). Test files are never scanned for secrets."
         }
       }
     }
   },
-  "license": "MIT",
+  "scripts": {
+    "test": "node test/extension.test.js",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/astrix-project/astrix-ai.git",
+    "url": "https://github.com/softably/assay.git",
     "directory": "vscode-extension"
   },
-  "homepage": "https://astrix.com.tr"
+  "homepage": "https://docs.softably.tech/en/assay",
+  "bugs": {
+    "url": "https://github.com/softably/assay/issues"
+  }
 }

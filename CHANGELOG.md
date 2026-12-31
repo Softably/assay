@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.3.0 — 2026-12-31
+
+### Added
+- **Team policy:** `.assay.toml` (or `[tool.assay]` in `pyproject.toml`) sets `fail_on`, `max_warnings`, `ignore` and per-rule levels (`off` / `warning` / `error`, globs allowed). Followed by `assay check`, the hook, the Action and the MCP tools. `--policy FILE` picks a file explicitly.
+- **Reports:** `assay check --format json|sarif [-o FILE]` (SARIF 2.1.0 for GitHub code scanning) and `--audit FILE` (tool version, git commit, policy hash, engine per file, SHA-256 per file, findings, content hash; `.md` for Markdown).
+- GitHub Action inputs `sarif` and `audit`.
+- **Language server rewritten:** diagnostics while typing (debounced, newest text only), byte-correct message framing, replies to every request, stray output can no longer corrupt the protocol, follows `.assay.toml`, clears diagnostics on close. Options: `debounceMs`, `scanSecrets`, `liveChecks`.
+- **VS Code extension 1.2.0** (Softably Assay) on the language server, with Check Workspace, Run Tests and Write Audit Report commands.
+
+### Fixed
+- SQL injection rule (SEC501) no longer flags ordinary text that starts with a SQL verb, such as `Update it with ${cmd}` or `Delete ${n} files?`; the text must look like a statement (`SELECT … FROM`, `UPDATE x SET`, `DELETE FROM`, `INSERT INTO`, ...).
+- Python undefined-name diagnostics now use 1-based columns like every other check (they were one column early in SARIF and editors).
+
+## 1.2.0 — 2026-12-31
+
+First release as **Softably Assay** (`pip install softably-assay`). The old `astrix*` commands and `ASTRIX_*` variables still work.
+
+### Added
+- **MCP server** (`assay-mcp`, or `uvx softably-assay`): `verify_code`, `check_path` and `run_tests` tools for Claude Code, Cursor and other MCP clients.
+- **Test-feedback loop:** `assay run-tests [path]` and the `run_tests` MCP tool run the project's own tests (pytest, or unittest when pytest is missing; `dotnet test`; `npm test`) and return only the failing tests with file, line, message and a short trace. A C# test project that does not build reports its compiler errors instead.
+- **C# project mode:** inside a project, Roslyn reads the nearest `.csproj` (target framework, implicit usings, NuGet packages from `obj/project.assets.json`, project references) and compiles the file with the other project sources, so types from other files and packages are no longer reported as missing.
+- `assay check --staged` and `.assayignore`; the pre-commit hook only checks staged files.
+
+### Changed
+- Python 3.9+ is required.
+- The GitHub Action installs Assay from its own checkout.
+
 ## 1.1.1 — 2026-12-23
 
 ### Security

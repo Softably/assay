@@ -45,10 +45,11 @@ class AstrixTestSynthesizer:
 
         test_code_raw = self.provider.query(prompt)
 
-        # Extract markdown block if present
-        import re
-        code_match = re.search(r"```(?:\w+)?\n([\s\S]*?)```", test_code_raw)
-        test_code = code_match.group(1).strip() if code_match else test_code_raw.strip()
+        from astrix.agent.response_parser import parse_code_response
+        try:
+            test_code = parse_code_response(test_code_raw).code.strip()
+        except ValueError:
+            test_code = ""
 
         # Combine source code + test code for execution
         combined_code = f"{source_code}\n\n# --- ASTRIX AUTOMATED TEST SUITE ---\n{test_code}"

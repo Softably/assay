@@ -39,7 +39,7 @@ class TestEndpointKeyIsolation(unittest.TestCase):
             p = GenericOpenAIProvider(model_name="m", base_url="https://llm.example.com/v1")
             with self.assertRaises(ValueError) as ctx:
                 p.generate("s", "p")
-        self.assertIn("ASTRIX_LLM_API_KEY", str(ctx.exception))
+        self.assertIn("ASSAY_LLM_API_KEY", str(ctx.exception))
 
     def test_custom_host_uses_dedicated_key(self):
         env = dict(ENV, ASTRIX_LLM_API_KEY="custom-secret")

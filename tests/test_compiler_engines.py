@@ -6,7 +6,7 @@ Verifies Layer 2 AST & Compiler engines for Python and C#.
 
 import unittest
 from astrix.compiler.python_engine import PythonCompilerEngine
-from astrix.compiler.csharp_engine import CSharpCompilerEngine
+from astrix.compiler.csharp_engine import PatternCSharpEngine
 from astrix.compiler.base import DiagnosticSeverity
 
 
@@ -58,10 +58,11 @@ class TestPythonBuiltins(unittest.TestCase):
         result = PythonCompilerEngine().compile_and_analyze(code)
         self.assertTrue(result.is_success, [d.message for d in result.diagnostics])
 
-class TestCSharpCompilerEngine(unittest.TestCase):
+class TestPatternCSharpEngine(unittest.TestCase):
+    """Heuristic fallback used when the Roslyn host is unavailable (see test_roslyn_engine.py)."""
 
     def setUp(self):
-        self.engine = CSharpCompilerEngine()
+        self.engine = PatternCSharpEngine()
 
     def test_valid_csharp_code(self):
         valid_code = (

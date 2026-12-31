@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 import requests
 
 # Hosts whose own API key may be picked up from the environment automatically.
-# Any other endpoint only ever receives an explicit key or ASTRIX_LLM_API_KEY,
+# Any other endpoint only ever receives an explicit key or ASSAY_LLM_API_KEY (or the older ASTRIX_LLM_API_KEY),
 # so e.g. OPENAI_API_KEY is never sent to a third-party or local server.
 _HOST_KEY_ENV = {
     "api.openai.com": "OPENAI_API_KEY",
@@ -27,7 +27,8 @@ _HOST_KEY_ENV = {
     "api.groq.com": "GROQ_API_KEY",
     "api.together.xyz": "TOGETHER_API_KEY",
 }
-_CUSTOM_ENDPOINT_KEY_ENV = "ASTRIX_LLM_API_KEY"
+_CUSTOM_ENDPOINT_KEY_ENV = "ASSAY_LLM_API_KEY"
+_LEGACY_ENDPOINT_KEY_ENV = "ASTRIX_LLM_API_KEY"
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -51,6 +52,8 @@ def _resolve_api_key(host: str, explicit_key: Optional[str]) -> str:
     if explicit_key:
         return explicit_key
     env_name = _HOST_KEY_ENV.get(host, _CUSTOM_ENDPOINT_KEY_ENV)
+    if env_name == _CUSTOM_ENDPOINT_KEY_ENV:
+        return os.getenv(env_name) or os.getenv(_LEGACY_ENDPOINT_KEY_ENV) or ""
     return os.getenv(env_name) or ""
 
 logger = logging.getLogger("Astrix.LLMProvider")
@@ -200,25 +203,18 @@ class GenericOpenAIProvider(BaseLLMProvider):
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
+        # No response_format=json_object: code is returned in a fenced block (see response_parser).
         payload = {
             "model": self.model_name,
-            "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": prompt}
             ],
             "temperature": 0.1
         }
-        try:
-            res = requests.post(url, headers=headers, json=payload, timeout=90)
-            res.raise_for_status()
-            return res.json()["choices"][0]["message"]["content"]
-        except Exception as e:
-            # Fallback without json_object if backend does not support response_format
-            payload.pop("response_format", None)
-            res = requests.post(url, headers=headers, json=payload, timeout=90)
-            res.raise_for_status()
-            return res.json()["choices"][0]["message"]["content"]
+        res = requests.post(url, headers=headers, json=payload, timeout=90)
+        res.raise_for_status()
+        return res.json()["choices"][0]["message"]["content"]
 
 
 class OllamaProvider(BaseLLMProvider):
@@ -230,7 +226,9 @@ class OllamaProvider(BaseLLMProvider):
         super().__init__(model_name)
         self.host = host.rstrip('/')
 
-    def generate(self, system_prompt: str, prompt: str, format_json: bool = True) -> str:
+    def generate(self, system_prompt: str, prompt: str, format_json: bool = False) -> str:
+        # format_json stays off by default: a JSON grammar truncates code whose quotes the model
+        # forgets to escape. Code comes back in a fenced block (see response_parser).
         url = f"{self.host}/api/generate"
         payload = {
             "model": self.model_name,
@@ -267,11 +265,18 @@ class OpenAIProvider(GenericOpenAIProvider):
 
 class AnthropicProvider(BaseLLMProvider):
     """
-    Anthropic Claude Provider (claude-3-5-sonnet, etc.).
+    Anthropic Claude Provider (Messages API over HTTP).
+
+    Current Claude models always think, so the request sends no sampling parameters
+    (temperature is rejected) and reads the first text block rather than content[0].
+    Server-side refusal fallbacks are enabled so a declined request is retried on a
+    fallback model inside the same call.
     """
 
-    def __init__(self, model_name: str = "claude-3-5-sonnet-20240620", api_key: Optional[str] = None):
-        super().__init__(model_name, api_key or os.getenv("ANTHROPIC_API_KEY"))
+    DEFAULT_MODEL = "claude-opus-5-6"
+
+    def __init__(self, model_name: Optional[str] = None, api_key: Optional[str] = None):
+        super().__init__(model_name or self.DEFAULT_MODEL, api_key or os.getenv("ANTHROPIC_API_KEY"))
 
     def generate(self, system_prompt: str, prompt: str) -> str:
         if not self.api_key:
@@ -281,18 +286,26 @@ class AnthropicProvider(BaseLLMProvider):
         headers = {
             "x-api-key": self.api_key,
             "anthropic-version": "2023-06-01",
+            "anthropic-beta": "server-side-fallback-2026-07-01",
             "content-type": "application/json"
         }
         payload = {
             "model": self.model_name,
             "system": system_prompt,
             "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": 4096,
-            "temperature": 0.1
+            "max_tokens": 16000,
+            "fallbacks": "default",
         }
-        res = requests.post(url, headers=headers, json=payload, timeout=60)
-        res.raise_for_status()
-        return res.json()["content"][0]["text"]
+        res = requests.post(url, headers=headers, json=payload, timeout=300)
+        if res.status_code >= 400:
+            raise RuntimeError(f"Anthropic API error {res.status_code}: {res.text[:300]}")
+        data = res.json()
+        if data.get("stop_reason") == "refusal":
+            raise RuntimeError("Anthropic model declined the request (stop_reason=refusal).")
+        text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+        if not text:
+            raise RuntimeError(f"Anthropic response contained no text (stop_reason={data.get('stop_reason')}).")
+        return text
 
 
 class GeminiProvider(BaseLLMProvider):
@@ -300,8 +313,9 @@ class GeminiProvider(BaseLLMProvider):
     Google Gemini API Provider (gemini-1.5-pro, gemini-2.0-flash, etc.).
     """
 
-    def __init__(self, model_name: str = "gemini-1.5-pro", api_key: Optional[str] = None):
-        super().__init__(model_name, api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
+    def __init__(self, model_name: Optional[str] = None, api_key: Optional[str] = None):
+        super().__init__(_require_model(model_name, "gemini"),
+                         api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
         if not self.api_key:
             logger.warning("GEMINI_API_KEY / GOOGLE_API_KEY is not set.")
 
@@ -322,7 +336,6 @@ class GeminiProvider(BaseLLMProvider):
                 }
             ],
             "generationConfig": {
-                "response_mime_type": "application/json",
                 "temperature": 0.1
             }
         }
@@ -332,29 +345,49 @@ class GeminiProvider(BaseLLMProvider):
         return data["candidates"][0]["content"]["parts"][0]["text"]
 
 
-def get_provider(provider_type: str, model_name: str = "mock-gpt-4o", **kwargs) -> BaseLLMProvider:
+def _require_model(model_name: Optional[str], provider: str) -> str:
+    if not model_name:
+        raise ValueError(
+            f"--model is required for the '{provider}' provider (model names change often; "
+            f"pass the exact model ID your account can use)."
+        )
+    return model_name
+
+
+# Defaults used when --model is not given. Hosted providers other than Anthropic need an
+# explicit model ID, so a stale built-in name never gets sent to a provider silently.
+DEFAULT_MODELS = {
+    "mock": "mock-gpt-4o",
+    "ollama": "qwen2.5-coder:1.5b",
+    "anthropic": AnthropicProvider.DEFAULT_MODEL,
+    "claude": AnthropicProvider.DEFAULT_MODEL,
+}
+
+
+def get_provider(provider_type: str, model_name: Optional[str] = None, **kwargs) -> BaseLLMProvider:
     """
     Factory function to instantiate the requested LLM provider.
     """
     provider_type = provider_type.lower()
+    model_name = model_name or DEFAULT_MODELS.get(provider_type)
     if provider_type == "mock":
         return MockLLMProvider(model_name=model_name, **kwargs)
     elif provider_type == "ollama":
         return OllamaProvider(model_name=model_name, **kwargs)
     elif provider_type == "openai":
-        return OpenAIProvider(model_name=model_name, **kwargs)
+        return OpenAIProvider(model_name=_require_model(model_name, provider_type), **kwargs)
     elif provider_type in ("generic", "deepseek", "vllm", "groq", "together"):
-        return GenericOpenAIProvider(model_name=model_name, **kwargs)
+        return GenericOpenAIProvider(model_name=_require_model(model_name, provider_type), **kwargs)
     elif provider_type in ("anthropic", "claude"):
         return AnthropicProvider(model_name=model_name, **kwargs)
     elif provider_type in ("gemini", "google"):
         return GeminiProvider(model_name=model_name, **kwargs)
     elif provider_type in ("triton", "nvidia-triton"):
         from astrix.inference.triton_client import TritonInferenceProvider
-        return TritonInferenceProvider(model_name=model_name, **kwargs)
+        return TritonInferenceProvider(**({'model_name': model_name} if model_name else {}), **kwargs)
     elif provider_type in ("tensorrt", "trt", "tensorrt-llm"):
         from astrix.inference.tensorrt_engine import TensorRTLLMProvider
-        return TensorRTLLMProvider(model_name=model_name, **kwargs)
+        return TensorRTLLMProvider(**({'model_name': model_name} if model_name else {}), **kwargs)
     else:
         raise ValueError(
             f"Unsupported provider type: '{provider_type}'. Supported: mock, ollama, triton, tensorrt, openai, generic, deepseek, vllm, groq, anthropic, gemini"
