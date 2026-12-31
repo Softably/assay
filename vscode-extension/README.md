@@ -56,5 +56,5 @@ The same checks work as an MCP server for Claude Code and Cursor (`claude mcp ad
 ## Support
 
 - Docs: [docs.softably.tech/en/assay](https://docs.softably.tech/en/assay)
-- Issues: [github.com/astrix-project/astrix-ai/issues](https://github.com/astrix-project/astrix-ai/issues)
+- Issues: [github.com/softably/assay/issues](https://github.com/softably/assay/issues)
 - Email: [support@softably.tech](mailto:support@softably.tech)

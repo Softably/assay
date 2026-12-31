@@ -4,7 +4,7 @@
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![Status](https://img.shields.io/badge/status-beta-orange.svg)](#what-it-checks-today)
 
-<!-- mcp-name: io.github.astrix-project/assay -->
+<!-- mcp-name: io.github.softably/assay -->
 
 **Softably Assay checks AI-written code on your own machine before it is saved.** It compiles C# with the real Roslyn compiler, parses Python, scans for leaked secrets and dangerous calls, and hands the errors back to the AI so it can fix them. No code leaves your computer.
 
@@ -28,8 +28,8 @@ pipx install softably-assay        # or: pip install softably-assay
 From source:
 
 ```bash
-git clone https://github.com/astrix-project/astrix-ai.git
-cd astrix-ai
+git clone https://github.com/softably/assay.git
+cd assay
 pip install .
 ```
 
@@ -129,7 +129,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astrix-project/astrix-ai@main   # pin a commit SHA for stability
+      - uses: softably/assay@main   # pin a commit SHA for stability
 ```
 
 To see the findings in GitHub's **Security → Code scanning** tab, write SARIF and upload it:
@@ -140,7 +140,7 @@ To see the findings in GitHub's **Security → Code scanning** tab, write SARIF 
       security-events: write
     steps:
       - uses: actions/checkout@v4
-      - uses: astrix-project/astrix-ai@main
+      - uses: softably/assay@main
         with:
           sarif: assay.sarif
           audit: assay-audit.md

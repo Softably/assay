@@ -55,7 +55,8 @@ astrix-lsp = "astrix.cli.lsp_server:run_lsp_server"
 [project.urls]
 Homepage = "https://ai.softably.tech"
 Documentation = "https://docs.softably.tech/en/assay"
-Source = "https://github.com/astrix-project/astrix-ai"
+Source = "https://github.com/softably/assay"
+Issues = "https://github.com/softably/assay/issues"
 
 [tool.setuptools.dynamic]
 version = { attr = "astrix.__version__" }

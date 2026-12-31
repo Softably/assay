@@ -8,8 +8,8 @@ Thank you for your interest in contributing to **Astrix AI**! We welcome communi
 
 1. Fork and clone the repository:
    ```bash
-   git clone https://github.com/astrix-project/astrix-ai.git
-   cd astrix-ai
+   git clone https://github.com/softably/assay.git
+   cd assay
    ```
 
 2. Create and activate a virtual environment:

@@ -100,11 +100,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/astrix-project/astrix-ai.git",
+    "url": "https://github.com/softably/assay.git",
     "directory": "vscode-extension"
   },
   "homepage": "https://docs.softably.tech/en/assay",
   "bugs": {
-    "url": "https://github.com/astrix-project/astrix-ai/issues"
+    "url": "https://github.com/softably/assay/issues"
   }
 }
