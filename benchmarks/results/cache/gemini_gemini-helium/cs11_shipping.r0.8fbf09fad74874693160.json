@@ -1,0 +1,12 @@
+{
+ "task": "cs11_shipping",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class ShippingCalculator\n{\n    public static Money Cost(Order order, string countryCode)\n    {\n        ArgumentNullException.ThrowIfNull(order);\n\n        if (string.IsNullOrWhiteSpace(countryCode))\n            throw new ArgumentException(\"Country code cannot be null, empty, or whitespace.\", nameof(countryCode));\n\n        if (order.Lines.Count == 0)\n            throw new ShopException(\"EMPTY_ORDER\", \"Cannot calculate shipping for an order with no lines.\");\n\n        var subtotal = order.Lines[0].Total;\n        for (var i = 1; i < order.Lines.Count; i++)\n        {\n            subtotal = subtotal.Add(order.Lines[i].Total);\n        }\n\n        var code = countryCode.Trim().ToUpperInvariant();\n        var (rate, freeShippingEligible) = code switch\n        {\n            \"TR\" => (3.00m, true),\n            \"DE\" or \"FR\" or \"NL\" => (7.50m, true),\n            _ => (15.00m, false),\n        };\n\n        if (freeShippingEligible && subtotal.Amount >= 50m)\n            return Money.Zero(subtotal.Currency);\n\n        return new Money(rate, subtotal.Currency);\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1232,
+  "output_tokens": 304,
+  "thinking_tokens": 1245,
+  "finish_reason": "STOP",
+  "seconds": 162.4
+ }
+}

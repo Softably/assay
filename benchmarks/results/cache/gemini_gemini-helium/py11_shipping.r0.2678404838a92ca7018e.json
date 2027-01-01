@@ -1,0 +1,12 @@
+{
+ "task": "py11_shipping",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom decimal import Decimal\n\nfrom shop.errors import ShopError\nfrom shop.models import Money, Order\n\n_FREE_SHIPPING_THRESHOLD = Decimal(\"50\")\n_RATES: dict[str, Decimal] = {\n    \"TR\": Decimal(\"3.00\"),\n    \"DE\": Decimal(\"7.50\"),\n    \"FR\": Decimal(\"7.50\"),\n    \"NL\": Decimal(\"7.50\"),\n}\n_DEFAULT_RATE = Decimal(\"15.00\")\n\n\ndef shipping_cost(order: Order, country_code: str) -> Money:\n    if not order.lines:\n        raise ShopError(\"EMPTY_ORDER\", \"Cannot calculate shipping cost for an empty order.\")\n\n    code = country_code.strip().upper()\n    if not code:\n        raise ValueError(\"Country code must not be empty.\")\n\n    currency = order.lines[0].unit_price.currency\n    subtotal = Money.zero(currency)\n    for line in order.lines:\n        subtotal = subtotal.add(line.total)\n\n    if code in _RATES:\n        if subtotal.amount >= _FREE_SHIPPING_THRESHOLD:\n            return Money.zero(currency)\n        return Money(_RATES[code], currency)\n\n    return Money(_DEFAULT_RATE, currency)\n```",
+ "usage": {
+  "input_tokens": 1314,
+  "output_tokens": 305,
+  "thinking_tokens": 1908,
+  "finish_reason": "STOP",
+  "seconds": 36.0
+ }
+}

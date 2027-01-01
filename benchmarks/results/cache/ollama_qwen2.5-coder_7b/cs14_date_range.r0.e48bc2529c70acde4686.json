@@ -1,0 +1,10 @@
+{
+ "task": "cs14_date_range",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class OrderSearch\n{\n    public static IReadOnlyList<Order> Between(IEnumerable<Order> orders, DateTimeOffset from, DateTimeOffset to)\n    {\n        if (from > to)\n            throw new ArgumentException(\"FROM_LATER_THAN_TO\", nameof(from));\n\n        var sortedOrders = orders.OrderBy(o => o.CreatedAt).ToList();\n        var startIndex = sortedOrders.FindIndex(o => o.CreatedAt >= from);\n        if (startIndex == -1)\n            return Array.Empty<Order>();\n\n        var endIndex = sortedOrders.FindIndex(startIndex, o => o.CreatedAt >= to);\n        if (endIndex == -1)\n            endIndex = sortedOrders.Count;\n\n        return sortedOrders.GetRange(startIndex, endIndex - startIndex);\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 969,
+  "output_tokens": 154,
+  "seconds": 13.7
+ }
+}

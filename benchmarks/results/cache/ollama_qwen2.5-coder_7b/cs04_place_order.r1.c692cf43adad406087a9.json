@@ -1,0 +1,10 @@
+{
+ "task": "cs04_place_order",
+ "round": 1,
+ "reply": "```csharp\nnamespace Shop;\n\npublic sealed class OrderService\n{\n    private readonly IOrderRepository _orders;\n    private readonly IProductRepository _products;\n    private readonly IClock _clock;\n\n    public OrderService(IOrderRepository orders, IProductRepository products, IClock clock)\n    {\n        _orders = orders;\n        _products = products;\n        _clock = clock;\n    }\n\n    public async Task<Order> PlaceOrderAsync(string customerEmail, IReadOnlyList<(string Sku, int Quantity)> items, CancellationToken cancellationToken = default)\n    {\n        if (items.Count == 0)\n            throw new ShopException(\"EMPTY_ORDER\", \"Cannot place an empty order.\");\n\n        var orderLines = new List<OrderLine>();\n        var total = Money.Zero(\"USD\");\n\n        foreach (var (sku, quantity) in items)\n        {\n            if (quantity <= 0)\n                throw new ArgumentOutOfRangeException(nameof(quantity), \"Quantity must be greater than zero.\");\n\n            var product = _products.FindBySku(sku);\n            if (product == null)\n                throw new ShopException(\"UNKNOWN_SKU\", $\"Unknown SKU: {sku}\");\n\n            if (product.Stock < quantity)\n                throw new ShopException(\"OUT_OF_STOCK\", $\"Not enough stock for SKU: {sku}\");\n\n            var unitPrice = product.Price;\n            var line = new OrderLine(sku, quantity, unitPrice);\n            total = total.Add(line.Total);\n\n            orderLines.Add(line);\n        }\n\n        var order = new Order\n        {\n            CustomerEmail = customerEmail,\n            Lines = orderLines,\n            Status = OrderStatus.Pending,\n            CreatedAt = _clock.UtcNow\n        };\n\n        await _orders.SaveAsync(order, cancellationToken);\n\n        return order;\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1517,
+  "output_tokens": 356,
+  "seconds": 32.2
+ }
+}

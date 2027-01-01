@@ -1,0 +1,12 @@
+{
+ "task": "py10_csv_import",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nimport csv\nfrom decimal import Decimal, InvalidOperation\n\nfrom shop.errors import ShopError\nfrom shop.models import Money, Product\n\n\ndef parse_products(text: str) -> list[Product]:\n    lines = text.splitlines()\n    if not lines or lines[0] != \"sku,name,price,currency,stock\":\n        raise ShopError(\"BAD_HEADER\", \"Expected header 'sku,name,price,currency,stock'.\")\n\n    products: list[Product] = []\n\n    for line_num, line in enumerate(lines[1:], start=2):\n        if not line.strip():\n            continue\n\n        try:\n            parsed = list(csv.reader([line]))\n        except csv.Error as exc:\n            raise ShopError(\"BAD_ROW\", f\"Malformed CSV on line {line_num}: {exc}\") from exc\n\n        if not parsed or len(parsed[0]) != 5:\n            raise ShopError(\"BAD_ROW\", f\"Expected 5 fields on line {line_num}.\")\n\n        sku, name, price_str, currency, stock_str = parsed[0]\n\n        try:\n            price_amount = Decimal(price_str)\n            if not price_amount.is_finite():\n                raise ShopError(\"BAD_ROW\", f\"Invalid price on line {line_num}.\")\n        except InvalidOperation as exc:\n            raise ShopError(\"BAD_ROW\", f\"Invalid price on line {line_num}.\") from exc\n\n        try:\n            stock = int(stock_str)\n        except ValueError as exc:\n            raise ShopError(\"BAD_ROW\", f\"Invalid stock on line {line_num}.\") from exc\n\n        if stock < 0:\n            raise ShopError(\"BAD_ROW\", f\"Negative stock on line {line_num}.\")\n\n        products.append(\n            Product(\n                sku=sku,\n                name=name,\n                price=Money(amount=price_amount, currency=currency),\n                stock=stock,\n            )\n        )\n\n    return products\n```",
+ "usage": {
+  "input_tokens": 1317,
+  "output_tokens": 467,
+  "thinking_tokens": 8371,
+  "finish_reason": "STOP",
+  "seconds": 111.6
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "task": "cs16_email",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class EmailNormalizer\n{\n    public static string Normalize(string? email)\n    {\n        ArgumentException.ThrowIfNullOrWhiteSpace(email);\n\n        var trimmed = email.Trim();\n\n        if (trimmed.Any(char.IsWhiteSpace))\n            throw new ArgumentException(\"Email address must not contain whitespace.\", nameof(email));\n\n        var atIndex = trimmed.IndexOf('@');\n        if (atIndex <= 0 || trimmed.IndexOf('@', atIndex + 1) >= 0)\n            throw new ArgumentException(\"Email address must contain exactly one '@' with a non-empty local part.\", nameof(email));\n\n        var localPart = trimmed[..atIndex];\n        var domain = trimmed[(atIndex + 1)..];\n\n        if (domain.Length == 0 || !domain.Contains('.') || domain.StartsWith('.') || domain.EndsWith('.'))\n            throw new ArgumentException(\"Email domain must contain a '.' that is not its first or last character.\", nameof(email));\n\n        return $\"{localPart}@{domain.ToLowerInvariant()}\";\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1181,
+  "output_tokens": 252,
+  "thinking_tokens": 1790,
+  "finish_reason": "STOP",
+  "seconds": 86.2
+ }
+}

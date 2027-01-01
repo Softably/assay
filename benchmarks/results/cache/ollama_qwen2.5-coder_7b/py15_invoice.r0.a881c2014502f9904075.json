@@ -1,0 +1,10 @@
+{
+ "task": "py15_invoice",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom decimal import Decimal\nfrom typing import Iterator\n\nfrom shop.errors import ShopError\nfrom shop.models import Order, OrderLine, Money\n\n\ndef build_invoice(order: Order) -> str:\n    if not order.lines:\n        raise ShopError(\"EMPTY_ORDER\", \"Cannot build invoice for an empty order.\")\n\n    currency = order.lines[0].unit_price.currency\n    if any(line.unit_price.currency != currency for line in order.lines):\n        raise ShopError(\"CURRENCY_MISMATCH\", \"Cannot build invoice with mixed currencies.\")\n\n    lines = [\n        f\"{line.sku} x{line.quantity} @ {line.unit_price.amount:.2f} {currency} = {line.total.amount:.2f} {currency}\"\n        for line in order.lines\n    ]\n\n    total = sum(line.total.amount for line in order.lines)\n    lines.append(f\"TOTAL {total:.2f} {currency}\")\n\n    return \"\\n\".join(lines)\n```",
+ "usage": {
+  "input_tokens": 1134,
+  "output_tokens": 204,
+  "seconds": 18.2
+ }
+}

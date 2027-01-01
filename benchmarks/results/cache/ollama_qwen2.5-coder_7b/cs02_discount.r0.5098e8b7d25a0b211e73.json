@@ -1,0 +1,10 @@
+{
+ "task": "cs02_discount",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class DiscountService\n{\n    public static Money ApplyPercent(Money price, decimal percent)\n    {\n        if (percent < 0m || percent > 100m)\n            throw new ArgumentOutOfRangeException(nameof(percent), \"Percent must be between 0 and 100.\");\n\n        decimal discountAmount = price.Amount * (percent / 100m);\n        decimal discountedAmount = price.Amount - discountAmount;\n        return new Money(Math.Round(discountedAmount, 2, MidpointRounding.AwayFromZero), price.Currency);\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 950,
+  "output_tokens": 125,
+  "seconds": 13.0
+ }
+}

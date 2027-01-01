@@ -1,0 +1,12 @@
+{
+ "task": "cs13_retry",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class RetryPolicy\n{\n    public static Task<T> ExecuteAsync<T>(\n        Func<CancellationToken, Task<T>> operation,\n        int maxAttempts,\n        CancellationToken cancellationToken = default)\n    {\n        ArgumentNullException.ThrowIfNull(operation);\n        ArgumentOutOfRangeException.ThrowIfLessThan(maxAttempts, 1);\n\n        return ExecuteCoreAsync(operation, maxAttempts, cancellationToken);\n    }\n\n    private static async Task<T> ExecuteCoreAsync<T>(\n        Func<CancellationToken, Task<T>> operation,\n        int maxAttempts,\n        CancellationToken cancellationToken)\n    {\n        for (var attempt = 1; ; attempt++)\n        {\n            cancellationToken.ThrowIfCancellationRequested();\n\n            try\n            {\n                return await operation(cancellationToken).ConfigureAwait(false);\n            }\n            catch (OperationCanceledException)\n            {\n                throw;\n            }\n            catch when (attempt < maxAttempts)\n            {\n            }\n        }\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1219,
+  "output_tokens": 245,
+  "thinking_tokens": 2230,
+  "finish_reason": "STOP",
+  "seconds": 61.4
+ }
+}

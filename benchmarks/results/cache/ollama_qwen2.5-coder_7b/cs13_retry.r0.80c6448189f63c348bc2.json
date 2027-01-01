@@ -1,0 +1,10 @@
+{
+ "task": "cs13_retry",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class RetryPolicy\n{\n    public static async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, int maxAttempts, CancellationToken cancellationToken = default)\n    {\n        if (maxAttempts < 1)\n            throw new ArgumentOutOfRangeException(nameof(maxAttempts), \"Max attempts must be at least 1.\");\n\n        Exception lastException = null;\n\n        for (int attempt = 0; attempt < maxAttempts; attempt++)\n        {\n            try\n            {\n                cancellationToken.ThrowIfCancellationRequested();\n                return await operation(cancellationToken);\n            }\n            catch (OperationCanceledException)\n            {\n                throw;\n            }\n            catch (Exception ex)\n            {\n                lastException = ex;\n            }\n        }\n\n        throw lastException;\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1011,
+  "output_tokens": 160,
+  "seconds": 14.6
+ }
+}

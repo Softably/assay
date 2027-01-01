@@ -1,0 +1,10 @@
+{
+ "task": "py11_shipping",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom decimal import Decimal\nfrom typing import cast\n\nfrom shop.models import Order, Money\nfrom shop.errors import ShopError\n\n\ndef shipping_cost(order: Order, country_code: str) -> Money:\n    country_code = country_code.strip().upper()\n    if not country_code:\n        raise ValueError(\"Invalid country code\")\n\n    subtotal = sum(line.total.amount for line in order.lines)\n    if subtotal >= Decimal(\"50\") and country_code in {\"TR\", \"DE\", \"FR\", \"NL\"}:\n        return Money.zero(order.lines[0].total.currency)\n\n    rates = {\n        \"TR\": Decimal(\"3.00\"),\n        \"DE\": Decimal(\"7.50\"),\n        \"FR\": Decimal(\"7.50\"),\n        \"NL\": Decimal(\"7.50\"),\n    }\n    rate = rates.get(country_code, Decimal(\"15.00\"))\n    return Money(amount=rate, currency=order.lines[0].total.currency)\n```",
+ "usage": {
+  "input_tokens": 1135,
+  "output_tokens": 210,
+  "seconds": 18.6
+ }
+}

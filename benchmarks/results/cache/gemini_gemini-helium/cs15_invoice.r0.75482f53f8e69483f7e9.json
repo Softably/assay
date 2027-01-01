@@ -1,0 +1,12 @@
+{
+ "task": "cs15_invoice",
+ "round": 0,
+ "reply": "```csharp\nusing System.Globalization;\n\nnamespace Shop;\n\npublic static class InvoiceBuilder\n{\n    public static string Build(Order order)\n    {\n        ArgumentNullException.ThrowIfNull(order);\n\n        if (order.Lines.Count == 0)\n            throw new ShopException(\"EMPTY_ORDER\", \"Cannot build an invoice for an order with no lines.\");\n\n        var currency = order.Lines[0].UnitPrice.Currency;\n        var total = Money.Zero(currency);\n        var lines = new List<string>(order.Lines.Count + 1);\n\n        foreach (var line in order.Lines)\n        {\n            var lineTotal = line.Total;\n            total = total.Add(lineTotal);\n\n            var unitPriceText = FormatAmount(line.UnitPrice.Amount);\n            var lineTotalText = FormatAmount(lineTotal.Amount);\n            lines.Add($\"{line.Sku} x{line.Quantity} @ {unitPriceText} = {lineTotalText} {currency}\");\n        }\n\n        lines.Add($\"TOTAL {FormatAmount(total.Amount)} {currency}\");\n        return string.Join('\\n', lines);\n    }\n\n    private static string FormatAmount(decimal amount) =>\n        amount.ToString(\"F2\", CultureInfo.InvariantCulture);\n}\n```",
+ "usage": {
+  "input_tokens": 1237,
+  "output_tokens": 293,
+  "thinking_tokens": 1397,
+  "finish_reason": "STOP",
+  "seconds": 49.6
+ }
+}

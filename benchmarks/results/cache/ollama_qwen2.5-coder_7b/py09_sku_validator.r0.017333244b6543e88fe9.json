@@ -1,0 +1,10 @@
+{
+ "task": "py09_sku_validator",
+ "round": 0,
+ "reply": "```python\nimport re\n\ndef is_valid_sku(sku: str | None) -> bool:\n    if sku is None:\n        return False\n    pattern = r'^[A-Z]{3}-\\d{4}$'\n    return bool(re.match(pattern, sku))\n```",
+ "usage": {
+  "input_tokens": 1050,
+  "output_tokens": 58,
+  "seconds": 7.0
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "task": "py01_subtotal",
+ "round": 0,
+ "reply": "```python\nfrom shop.models import Order, OrderLine, Money\nfrom shop.errors import ShopError\n\n\ndef subtotal(order: Order) -> Money:\n    if not order.lines:\n        raise ShopError(\"EMPTY_ORDER\", \"Order has no lines.\")\n    \n    total = Money.zero(order.lines[0].unit_price.currency)\n    for line in order.lines:\n        if line.unit_price.currency != total.currency:\n            raise ShopError(\"CURRENCY_MISMATCH\", f\"Cannot add {line.unit_price.currency} to {total.currency}.\")\n        total = total.add(line.total)\n    \n    return total\n```",
+ "usage": {
+  "input_tokens": 1035,
+  "output_tokens": 123,
+  "seconds": 18.9
+ }
+}

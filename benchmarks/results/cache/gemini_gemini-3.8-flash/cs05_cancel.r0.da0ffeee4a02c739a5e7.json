@@ -1,0 +1,12 @@
+{
+ "task": "cs05_cancel",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic sealed class OrderCancellation\n{\n    private readonly IOrderRepository _orders;\n    private readonly IProductRepository _products;\n\n    public OrderCancellation(IOrderRepository orders, IProductRepository products)\n    {\n        _orders = orders;\n        _products = products;\n    }\n\n    public async Task CancelAsync(Guid orderId, CancellationToken cancellationToken = default)\n    {\n        var order = await _orders.GetAsync(orderId, cancellationToken);\n        if (order is null)\n        {\n            throw new ShopException(\"NOT_FOUND\", $\"Order with ID '{orderId}' was not found.\");\n        }\n\n        if (order.Status == OrderStatus.Shipped)\n        {\n            throw new ShopException(\"INVALID_STATE\", \"Cannot cancel an order that has already shipped.\");\n        }\n\n        if (order.Status == OrderStatus.Cancelled)\n        {\n            return;\n        }\n\n        foreach (var line in order.Lines)\n        {\n            var product = _products.FindBySku(line.Sku);\n            if (product is not null)\n            {\n                product.Stock += line.Quantity;\n                _products.Save(product);\n            }\n        }\n\n        order.Status = OrderStatus.Cancelled;\n        await _orders.SaveAsync(order, cancellationToken);\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1153,
+  "output_tokens": 310,
+  "thinking_tokens": 934,
+  "finish_reason": "STOP",
+  "seconds": 21.7
+ }
+}

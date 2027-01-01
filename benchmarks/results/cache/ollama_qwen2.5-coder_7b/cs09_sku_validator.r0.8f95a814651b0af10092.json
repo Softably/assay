@@ -1,0 +1,10 @@
+{
+ "task": "cs09_sku_validator",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class SkuValidator\n{\n    public static bool IsValid(string? sku)\n    {\n        if (sku == null)\n            return false;\n        if (sku.Length != 8)\n            return false;\n        if (sku[3] != '-')\n            return false;\n        for (int i = 0; i < 3; i++)\n        {\n            if (sku[i] < 'A' || sku[i] > 'Z')\n                return false;\n        }\n        for (int i = 4; i < 8; i++)\n        {\n            if (sku[i] < '0' || sku[i] > '9')\n                return false;\n        }\n        return true;\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 951,
+  "output_tokens": 156,
+  "seconds": 13.7
+ }
+}

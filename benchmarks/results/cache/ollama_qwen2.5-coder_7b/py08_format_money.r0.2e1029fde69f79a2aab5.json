@@ -1,0 +1,10 @@
+{
+ "task": "py08_format_money",
+ "round": 0,
+ "reply": "```python\nfrom decimal import Decimal\n\nfrom shop.models import Money\n\n\ndef format_money(money: Money) -> str:\n    amount = money.amount.quantize(Decimal(\"0.01\"), rounding=\"ROUND_HALF_UP\")\n    if amount < 0:\n        return f\"-{money.currency} {abs(amount):,}.{amount:.2f}\".rstrip('0').rstrip('.')\n    return f\"{money.currency} {amount:,}.{amount:.2f}\".rstrip('0').rstrip('.')\n```",
+ "usage": {
+  "input_tokens": 1085,
+  "output_tokens": 102,
+  "seconds": 10.8
+ }
+}

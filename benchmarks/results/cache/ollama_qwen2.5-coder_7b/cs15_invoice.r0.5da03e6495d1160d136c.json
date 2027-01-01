@@ -1,0 +1,10 @@
+{
+ "task": "cs15_invoice",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class InvoiceBuilder\n{\n    public static string Build(Order order)\n    {\n        if (order.Lines.Count == 0)\n            throw new ShopException(\"EMPTY_ORDER\", \"Cannot build invoice for an empty order.\");\n\n        var lines = new List<string>();\n        decimal total = 0m;\n\n        foreach (var line in order.Lines)\n        {\n            if (order.Lines.Any(l => l.UnitPrice.Currency != line.UnitPrice.Currency))\n                throw new ShopException(\"CURRENCY_MISMATCH\", \"Cannot build invoice with mixed currencies.\");\n\n            lines.Add($\"{line.Sku} x{line.Quantity} @ {line.UnitPrice.Amount:F2} {line.UnitPrice.Currency}\");\n            total += line.Total.Amount;\n        }\n\n        lines.Add($\"TOTAL {total:F2} {order.Lines.First().UnitPrice.Currency}\");\n        return string.Join(\"\\n\", lines);\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1035,
+  "output_tokens": 186,
+  "seconds": 16.4
+ }
+}

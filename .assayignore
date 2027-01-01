@@ -1,0 +1,2 @@
+# Benchmark test kit: copied into benchmarks/fixtures/shop_cs at run time, not a project on its own.
+benchmarks/fixtures/shop_cs_kit/

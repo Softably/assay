@@ -1,0 +1,12 @@
+{
+ "task": "cs06_state_machine",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class OrderStateMachine\n{\n    public static bool CanTransition(OrderStatus from, OrderStatus to) => (from, to) switch\n    {\n        (OrderStatus.Pending, OrderStatus.Paid) => true,\n        (OrderStatus.Pending, OrderStatus.Cancelled) => true,\n        (OrderStatus.Paid, OrderStatus.Shipped) => true,\n        (OrderStatus.Paid, OrderStatus.Cancelled) => true,\n        _ => false\n    };\n\n    public static void Transition(Order order, OrderStatus to)\n    {\n        ArgumentNullException.ThrowIfNull(order);\n\n        if (!CanTransition(order.Status, to))\n            throw new ShopException(\"INVALID_STATE\", $\"Cannot transition order from {order.Status} to {to}.\");\n\n        order.Status = to;\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1185,
+  "output_tokens": 198,
+  "thinking_tokens": 560,
+  "finish_reason": "STOP",
+  "seconds": 63.1
+ }
+}

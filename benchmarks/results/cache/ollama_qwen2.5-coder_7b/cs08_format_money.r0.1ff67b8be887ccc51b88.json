@@ -1,0 +1,10 @@
+{
+ "task": "cs08_format_money",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class MoneyFormatter\n{\n    public static string Format(Money money)\n    {\n        var amount = Math.Abs(money.Amount).ToString(\"N2\", System.Globalization.CultureInfo.InvariantCulture);\n        var sign = money.Amount < 0 ? \"-\" : \"\";\n        return $\"{sign}{money.Currency} {amount}\";\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 968,
+  "output_tokens": 75,
+  "seconds": 8.3
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "task": "py06_state_machine",
+ "round": 0,
+ "reply": "```python\nfrom shop.models import OrderStatus, ShopError\n\n\ndef can_transition(current: OrderStatus, target: OrderStatus) -> bool:\n    allowed_transitions = {\n        OrderStatus.PENDING: {OrderStatus.PAID, OrderStatus.CANCELLED},\n        OrderStatus.PAID: {OrderStatus.SHIPPED, OrderStatus.CANCELLED},\n        OrderStatus.SHIPPED: set(),\n        OrderStatus.CANCELLED: set(),\n    }\n    return target in allowed_transitions.get(current, set())\n\n\ndef transition(order: Order, target: OrderStatus) -> None:\n    if can_transition(order.status, target):\n        order.status = target\n    else:\n        raise ShopError(\"INVALID_STATE\", f\"Cannot transition from {order.status} to {target}.\")\n```",
+ "usage": {
+  "input_tokens": 1090,
+  "output_tokens": 162,
+  "seconds": 14.8
+ }
+}

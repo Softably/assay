@@ -1,0 +1,12 @@
+{
+ "task": "py09_sku_validator",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nimport re\n\n_SKU_PATTERN = re.compile(r\"^[A-Z]{3}-[0-9]{4}\\Z\")\n\n\ndef is_valid_sku(sku: str | None) -> bool:\n    if sku is None:\n        return False\n    return _SKU_PATTERN.match(sku) is not None\n```",
+ "usage": {
+  "input_tokens": 1194,
+  "output_tokens": 86,
+  "thinking_tokens": 989,
+  "finish_reason": "STOP",
+  "seconds": 11.6
+ }
+}
