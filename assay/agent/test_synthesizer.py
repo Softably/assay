@@ -52,7 +52,7 @@ class AssayTestSynthesizer:
             test_code = ""
 
         # Combine source code + test code for execution
-        combined_code = f"{source_code}\n\n# --- ASTRIX AUTOMATED TEST SUITE ---\n{test_code}"
+        combined_code = f"{source_code}\n\n# --- ASSAY GENERATED TEST SUITE ---\n{test_code}"
 
         # Execute inside Sandbox
         exec_result = self.sandbox.execute(combined_code, language=language)

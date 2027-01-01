@@ -33,7 +33,7 @@ class McpProtocolTests(unittest.TestCase):
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
         ])
-        self.assertEqual(len(out), 2)  # bildirime yanıt yok
+        self.assertEqual(len(out), 2)  # no reply to a notification
         self.assertEqual(out[0]["result"]["protocolVersion"], "2025-06-18")
         self.assertEqual(out[0]["result"]["serverInfo"]["name"], "softably-assay")
         names = {t["name"] for t in out[1]["result"]["tools"]}

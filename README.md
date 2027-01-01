@@ -80,7 +80,9 @@ Ask the assistant to "check your code with Assay before saving", or put that lin
 ## Command line
 
 ```bash
+assay doctor .                # which checker runs for each language here, and what to install
 assay check .                 # check a folder; exits 1 if there are errors
+assay check . --fail-on warning   # also fail on warnings (or: never, to only report)
 assay check --staged .        # only the files staged for commit
 assay install-hooks           # add the pre-commit hook to this repo
 assay audit .                 # security and quality report
@@ -129,10 +131,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: softably/assay@main   # pin a commit SHA for stability
+      - uses: softably/assay@v1   # or pin a commit SHA
 ```
 
-To see the findings in GitHub's **Security → Code scanning** tab, write SARIF and upload it:
+The action writes a SARIF report and uploads it, so the findings show up in GitHub's **Security → Code scanning** tab and as annotations on the pull request. Give the job permission to upload:
 
 ```yaml
     permissions:
@@ -140,15 +142,26 @@ To see the findings in GitHub's **Security → Code scanning** tab, write SARIF 
       security-events: write
     steps:
       - uses: actions/checkout@v4
-      - uses: softably/assay@main
+      - uses: actions/setup-dotnet@v4   # optional: the real C# compiler (Roslyn)
         with:
-          sarif: assay.sarif
+          dotnet-version: '8.0.x'
+      - uses: softably/assay@v1
+        with:
+          fail-on: error          # error (default), warning, or never
           audit: assay-audit.md
-      - uses: github/codeql-action/upload-sarif@v3
-        if: always()            # upload even when the check fails
-        with:
-          sarif_file: assay.sarif
 ```
+
+| Input | Default | What it does |
+|---|---|---|
+| `path` | `.` | File or folder to check |
+| `fail-on` | policy (`error`) | `error`, `warning`, or `never` (report only); overrides `.assay.toml` |
+| `sarif` | `assay.sarif` | Where to write the SARIF report; empty to skip |
+| `upload-sarif` | `true` | Upload it to code scanning; a failed upload only warns |
+| `audit` | | Also write an audit record (`.md` for Markdown, else JSON) |
+| `pr-review` | `true` | Post a PR comment (needs `GITHUB_TOKEN` and `pull-requests: write`) |
+| `python-version` | `3.12` | Python used to run Assay |
+
+Outputs: `passed` (`"true"` or `"false"`) and `sarif` (the report path). The job still fails when the check fails, after the report is uploaded.
 
 ### Docker
 
@@ -220,6 +233,14 @@ assay synthesize --prompt "Async JWT verification service" -l python --with-test
 | `generic` | Any OpenAI-compatible endpoint (`--base-url`) |
 | `openai`, `anthropic`, `gemini` | Hosted APIs (your own key) |
 | `mock` | Offline tests |
+
+With `--test-project`, each candidate that compiles is written to `--output` and the project's own tests run on it (pytest/unittest, `dotnet test` or `npm test`, as in `assay run-tests`). Failing test names, messages and short traces go back to the model with the compiler errors. If no candidate passes, the file is put back as it was.
+
+```bash
+assay synthesize -l python --provider ollama \
+  --prompt "Implement apply_discount in shop/discounts.py" \
+  --output shop/discounts.py --test-project . --test-filter discounts
+```
 
 ---
 

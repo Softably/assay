@@ -58,13 +58,17 @@ class AssayDeterminismLoop:
         self,
         generator: AssayCodeGenerator,
         config: Optional[AssayConfig] = None,
-        status_callback: Optional[Callable[[int, str, CompilationResult], None]] = None
+        status_callback: Optional[Callable[[int, str, CompilationResult], None]] = None,
+        test_verifier: Optional[Callable[[str], List[Diagnostic]]] = None,
     ):
         self.generator = generator
         self.config = config or AssayConfig()
         self.status_callback = status_callback  # Callback for CLI status updates
         self.security_sentry = SecuritySentry()
         self.dataset_collector = AssayDatasetCollector()
+        # Runs after the compiler and security checks pass; returns failing tests as diagnostics
+        # (see assay.core.test_feedback.ProjectTestVerifier). Empty list = the tests passed.
+        self.test_verifier = test_verifier
 
     def execute(self, user_request: str, target_language: str = "csharp") -> AssayDeterminismResult:
         """
@@ -119,6 +123,13 @@ class AssayDeterminismLoop:
                 comp_result.diagnostics.extend(sec_diags)
                 comp_result.is_success = False
 
+            # Layer 2.75: the project's own tests, only for code that already compiles cleanly.
+            if comp_result.is_success and self.test_verifier is not None:
+                test_diags = self.test_verifier(generated_code_obj.code)
+                if test_diags:
+                    comp_result.diagnostics.extend(test_diags)
+                    comp_result.is_success = False
+
             iter_duration = (time.perf_counter() - iter_start) * 1000
 
             # Record iteration history
@@ -166,7 +177,7 @@ class AssayDeterminismLoop:
             # Build error log and prepare for next iteration
             error_log_for_correction = comp_result.get_error_log()
             logger.warning(
-                f"Attempt {current_attempt} failed compilation with {len(comp_result.diagnostics)} error(s). "
+                f"Attempt {current_attempt} failed the checks with {len(comp_result.diagnostics)} problem(s). "
                 "Triggering Self-Correction Feedback Loop..."
             )
             current_attempt += 1

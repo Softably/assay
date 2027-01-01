@@ -75,7 +75,8 @@ def _diag_dict(d) -> Dict[str, Any]:
 
 
 def run_check(
-    target_path: str, verbose: bool = False, files: Optional[List[str]] = None, policy=None, policy_path: Optional[str] = None
+    target_path: str, verbose: bool = False, files: Optional[List[str]] = None, policy=None, policy_path: Optional[str] = None,
+    fail_on: Optional[str] = None,
 ):
     """
     Checks a file or folder recursively (or only `files`, e.g. the staged ones) and returns a
@@ -88,6 +89,8 @@ def run_check(
 
     if policy is None:
         policy = policy_mod.load(target_path, explicit=policy_path)
+    if fail_on:
+        policy.fail_on = fail_on  # command-line override of the policy's fail_on
     report = CheckReport(target=target_path, policy=policy.to_dict(), started_at=utc_now())
     start_time = time.perf_counter()
     files_to_scan: List[Tuple[str, str]] = []
@@ -139,10 +142,10 @@ def run_check(
         for file_path, lang in files_to_scan:
             rel_path = os.path.relpath(file_path, target_path) if os.path.isdir(target_path) else os.path.basename(file_path)
 
-            # Free Community Tier gates: C# Roslyn and SQL Compiler checks require Developer Pro
+            # Only reachable when license enforcement is switched back on (see license_manager.LICENSE_ENFORCED).
             if lang in ("csharp", "sql") and not is_pro:
-                print(f"  [🔒 PRO] {rel_path} ({lang.upper()}) → C# Roslyn & SQL derin denetimi Developer Pro lisansı gerektirir.")
-                print(f"           Aktifleştirmek için: assay license activate <LISANS_ANAHTARI>")
+                print(f"  [locked] {rel_path} ({lang.upper()}): C# and SQL checks need a Pro license.")
+                print("           Activate one with: assay license activate <LICENSE_KEY>")
                 report.files.append({"file": rel_path, "language": lang, "is_success": False, "duration_ms": 0.0,
                                      "errors": 1, "warnings": 0, "locked": True, "diagnostics": []})
                 report.errors += 1
