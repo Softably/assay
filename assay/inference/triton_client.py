@@ -118,7 +118,7 @@ class AssayTritonClient:
 
 class TritonInferenceProvider(BaseLLMProvider):
     """
-    Astrix LLM Provider backed by NVIDIA Triton Inference Server.
+    Assay LLM provider backed by NVIDIA Triton Inference Server.
     Provides sub-second token generation for the Assay Determinism Loop.
     """
 

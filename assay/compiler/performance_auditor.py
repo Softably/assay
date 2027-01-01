@@ -55,7 +55,7 @@ class PythonASTAuditor(ast.NodeVisitor):
                 line_number=node.lineno,
                 column=node.col_offset,
                 severity="PERF",
-                rule_code="ASTRIX-PERF-001",
+                rule_code="ASSAY-PERF-001",
                 title="Deeply Nested Loop (O(N^2) / O(N^3) Complexity)",
                 description=f"Nested loop detected at depth {self._loop_depth}. Can cause exponential CPU latency on large collections.",
                 suggested_fix="Refactor with hash map indexing, set lookups, or vector operations."
@@ -72,7 +72,7 @@ class PythonASTAuditor(ast.NodeVisitor):
                 line_number=node.lineno,
                 column=node.col_offset,
                 severity="PERF",
-                rule_code="ASTRIX-PERF-001",
+                rule_code="ASSAY-PERF-001",
                 title="Deeply Nested Loop (O(N^2) Complexity)",
                 description="Nested loop iteration detected. High runtime latency risk.",
                 suggested_fix="Flatten iteration or memoize inner lookup."
@@ -90,7 +90,7 @@ class PythonASTAuditor(ast.NodeVisitor):
                     line_number=node.lineno,
                     column=node.col_offset,
                     severity="CRITICAL",
-                    rule_code="ASTRIX-ASYNC-001",
+                    rule_code="ASSAY-ASYNC-001",
                     title="Synchronous Blocking Call in Async Coroutine",
                     description=f"'{func_name}' freezes the entire event loop thread.",
                     suggested_fix="Use 'await asyncio.sleep(...)' instead of blocking sleep."
@@ -105,7 +105,7 @@ class PythonASTAuditor(ast.NodeVisitor):
                     line_number=node.lineno,
                     column=node.col_offset,
                     severity="CRITICAL",
-                    rule_code="ASTRIX-DB-002",
+                    rule_code="ASSAY-DB-002",
                     title="N+1 Database Query Anti-Pattern",
                     description=f"Database query '{func_name}' dispatched inside a loop iteration.",
                     suggested_fix="Batch query via WHERE IN (...) or fetch dataset in a single bulk operation."
@@ -121,7 +121,7 @@ class PythonASTAuditor(ast.NodeVisitor):
                     line_number=node.lineno,
                     column=node.col_offset,
                     severity="CRITICAL",
-                    rule_code="ASTRIX-SEC-003",
+                    rule_code="ASSAY-SEC-003",
                     title="Raw F-String SQL Injection Vulnerability",
                     description="SQL statement constructed using dynamic f-string interpolation instead of parameterized query.",
                     suggested_fix="Use parameterized queries: execute('SELECT * FROM tbl WHERE id = %s', (id,))"

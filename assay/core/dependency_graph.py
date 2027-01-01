@@ -190,7 +190,7 @@ class AssayDependencyGraph:
         Renders a clean ASCII representation of the dependency graph.
         """
         lines = [
-            "\n🌐 ASTRIX CROSS-FILE DEPENDENCY GRAPH",
+            "\nASSAY CROSS-FILE DEPENDENCY GRAPH",
             "=====================================",
             f"[*] Root: {self.root_dir}",
             f"[*] Total Scanned AST Files: {len(self.nodes)}",

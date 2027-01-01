@@ -236,7 +236,7 @@ class Server:
         method = msg.get("method")
         msg_id = msg.get("id")
         params = msg.get("params") or {}
-        if msg_id is None:  # bildirim (notifications/initialized vb.): yanıt verilmez
+        if msg_id is None:  # notification (notifications/initialized etc.): no reply
             return
         if method == "initialize":
             asked = params.get("protocolVersion")
@@ -262,14 +262,14 @@ class Server:
                 self.reply(msg_id, error={"code": -32602, "message": f"Unknown tool: {name}"})
                 return
             try:
-                # Araçların print çıktıları protokol kanalına (stdout) karışmasın.
+                # Keep tool print output out of the protocol channel (stdout).
                 with contextlib.redirect_stdout(io.StringIO()):
                     out = handler(params.get("arguments") or {})
                 result = {"content": [{"type": "text", "text": out["text"]}], "isError": out["is_error"]}
                 if out.get("data") is not None:
                     result["structuredContent"] = out["data"]
                 self.reply(msg_id, result)
-            except Exception as exc:  # aracın hatası, protokol hatası değil
+            except Exception as exc:  # the tool failed, not the protocol
                 traceback.print_exc(file=sys.stderr)
                 self.reply(msg_id, {"content": [{"type": "text", "text": f"Assay error: {exc}"}], "isError": True})
         else:
@@ -278,7 +278,7 @@ class Server:
 
 def main() -> None:
     out = sys.stdout
-    sys.stdout = sys.stderr  # her türlü dağınık print stderr'e gider
+    sys.stdout = sys.stderr  # any stray print goes to stderr
     if hasattr(out, "reconfigure"):
         out.reconfigure(encoding="utf-8")
     if hasattr(sys.stdin, "reconfigure"):

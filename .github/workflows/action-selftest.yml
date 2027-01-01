@@ -1,0 +1,26 @@
+name: Action self-test
+
+on:
+  pull_request:
+    paths: ['action.yml', 'assay/**', 'pyproject.toml']
+  workflow_dispatch:
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the action from this checkout on its own sources
+        id: assay
+        uses: ./
+        with:
+          path: assay
+          fail-on: never
+          pr-review: 'false'
+      - name: The SARIF report exists
+        run: |
+          test "${{ steps.assay.outputs.passed }}" = "true"
+          test -s "${{ steps.assay.outputs.sarif }}"

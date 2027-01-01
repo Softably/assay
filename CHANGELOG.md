@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0 — 2027-01-01
+
+### Added
+- `assay doctor [path]`: lists the languages in a project, the checker each one gets (for example Roslyn or the pattern fallback, mypy or syntax only) and the command to install what is missing. `--all` shows every language, `--json` prints the report. Exits 1 when a language in the project runs a weaker check than it could.
+- `assay synthesize --test-project DIR [--test-filter F]`: runs the project's own tests on every candidate that compiles and sends the failing tests back to the model. The target file is restored if no candidate passes.
+- `assay check --fail-on error|warning|never` overrides the policy's `fail_on`.
+- GitHub Action: writes SARIF by default and uploads it to code scanning (`upload-sarif`, non-fatal when the repository has no code scanning), new `fail-on` and `python-version` inputs, `passed` and `sarif` outputs, and runs `assay doctor` first. The job fails after the upload, so findings are visible even when the check fails.
+
+### Changed
+- CLI messages are English only; the license messages no longer appear while licensing is switched off.
+- Leftover old-brand names are gone: performance rule codes are now `ASSAY-PERF-001`, `ASSAY-ASYNC-001`, `ASSAY-DB-002`, `ASSAY-SEC-003` (update any policy rules that named the `ASTRIX-*` codes).
+- `server.json` uses the MCP Registry schema `2025-12-11`.
+
 ## 1.5.1 — 2026-12-31
 
 ### Fixed

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Softably/assay",
   "title": "Softably Assay",
   "description": "Checks AI-written code locally: C#, Python, TypeScript, Go, Rust and SQL, plus a security scan.",
@@ -8,13 +8,13 @@
     "url": "https://github.com/softably/assay",
     "source": "github"
   },
-  "version": "1.5.1",
+  "version": "1.6.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "softably-assay",
-      "version": "1.5.1",
+      "version": "1.6.0",
       "runtimeHint": "uvx",
       "transport": { "type": "stdio" }
     }

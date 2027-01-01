@@ -34,6 +34,13 @@ from assay.cli.formatters import render_banner, print_iteration_status, print_fi
 from assay.cli.checker import run_local_code_check
 
 
+def _license_required(feature: str, tier: str) -> None:
+    """Print why a gated feature is unavailable. Only reachable when license enforcement is on."""
+    print(f"\n{feature} needs a {tier} license.", file=sys.stderr)
+    print("Activate one with: assay license activate <LICENSE_KEY>", file=sys.stderr)
+    print("More information: https://ai.softably.tech\n", file=sys.stderr)
+
+
 def setup_logging(verbose: bool):
     level = logging.DEBUG if verbose else logging.INFO
     logging.basicConfig(
@@ -95,6 +102,8 @@ def main():
     check_parser.add_argument("-o", "--output", default=None, help="File for --format json/sarif (default: stdout)")
     check_parser.add_argument("--audit", default=None, metavar="FILE", help="Also write an audit record (file hashes, engines, policy, git commit); .md for Markdown, else JSON")
     check_parser.add_argument("--policy", default=None, metavar="FILE", help="Policy file (default: nearest .assay.toml or [tool.assay] in pyproject.toml)")
+    check_parser.add_argument("--fail-on", choices=["error", "warning", "never"], default=None,
+                              help="Override the policy: fail on errors (default), on warnings too, or never")
 
     # Command 2: assay synthesize
     syn_parser = subparsers.add_parser("synthesize", help="Synthesize clean code via local AI determinism loop")
@@ -106,6 +115,10 @@ def main():
     syn_parser.add_argument("-r", "--max-retries", type=int, default=5, help="Max self-correction retries")
     syn_parser.add_argument("-o", "--output", type=str, default=None, help="Save verified code to file")
     syn_parser.add_argument("--with-tests", action="store_true", help="Auto-synthesize unit tests and verify in Dynamic Sandbox")
+    syn_parser.add_argument("--test-project", default=None, metavar="DIR",
+                            help="Also run this project's own tests on each candidate (written to --output) "
+                                 "and send failing tests back to the model")
+    syn_parser.add_argument("--test-filter", default=None, help="Only these tests with --test-project (pytest -k / dotnet --filter)")
 
     # Command 3: assay serve
     serve_parser = subparsers.add_parser("serve", help="Launch background API server")
@@ -163,7 +176,7 @@ def main():
     lic_parser = subparsers.add_parser("license", help="Manage the Assay license (activate, status, verify)")
     lic_sub = lic_parser.add_subparsers(dest="lic_action", help="License action")
     act_p = lic_sub.add_parser("activate", help="Activate a purchased license key")
-    act_p.add_argument("key", type=str, help="License key (e.g. ASTRIX-PRO-20271017-XXXX-XXXX)")
+    act_p.add_argument("key", type=str, help="License key")
     lic_sub.add_parser("status", help="Show active license status and features")
     ver_p = lic_sub.add_parser("verify", help="Verify any license key offline/online")
     ver_p.add_argument("key", type=str, help="License key to verify")
@@ -176,6 +189,11 @@ def main():
     ros_sub.add_parser("status", help="Show whether C# checks run on Roslyn or the pattern fallback")
 
     # Command 16: assay run-tests (the project's own tests, failures only)
+    doc_parser = subparsers.add_parser("doctor", help="Show which checker runs for each language in a project and what to install")
+    doc_parser.add_argument("path", nargs="?", default=".", help="Project folder (default: current folder)")
+    doc_parser.add_argument("--all", action="store_true", help="Show every language, not only the ones found")
+    doc_parser.add_argument("--json", action="store_true", help="Print the report as JSON")
+
     rt_parser = subparsers.add_parser("run-tests", help="Run the project's own tests (pytest/unittest, dotnet test, npm test) and show only the failures")
     rt_parser.add_argument("path", nargs="?", default=".", help="File or folder inside the project (default: current folder)")
     rt_parser.add_argument("-k", "--filter", dest="test_filter", default=None, help="Only these tests (pytest -k / dotnet --filter)")
@@ -208,7 +226,7 @@ def main():
         try:
             # json/sarif on stdout: the progress lines go to stderr so stdout stays valid JSON.
             with contextlib.redirect_stdout(sys.stderr) if machine_to_stdout else contextlib.nullcontext():
-                rep = run_check(args.path, verbose=args.verbose, files=files, policy_path=args.policy)
+                rep = run_check(args.path, verbose=args.verbose, files=files, policy_path=args.policy, fail_on=args.fail_on)
         except PolicyError as exc:
             print(f"[x] Policy error: {exc}")
             sys.exit(2)
@@ -225,11 +243,7 @@ def main():
     elif args.command == "lsp":
         from assay.core.license_manager import AssayLicenseManager
         if not AssayLicenseManager.has_pro_access():
-            print("\n[🔒 DEVELOPER PRO GEREKLİ / PRO REQUIRED]")
-            print("=========================================")
-            print("[*] Assay LSP server (Cursor, Windsurf, VS Code) Developer Pro lisansı gerektirir.")
-            print("[*] Lisansınızı aktif edin: assay license activate <LISANS_ANAHTARI>")
-            print("[*] Lisans edinmek veya öğrenci erişimi için: https://ai.softably.tech\n")
+            _license_required("The Assay LSP server", "Pro")
             sys.exit(1)
         from assay.cli.lsp_server import run_lsp_server
         run_lsp_server()
@@ -237,11 +251,7 @@ def main():
     elif args.command == "pr-bot":
         from assay.core.license_manager import AssayLicenseManager
         if not AssayLicenseManager.has_team_access():
-            print("\n[🔒 TEAM SAAS GEREKLİ / TEAM LICENSE REQUIRED]")
-            print("==============================================")
-            print("[*] Assay otomatik GitHub / GitLab PR Botu Team SaaS veya Enterprise lisansı gerektirir.")
-            print("[*] Lisansınızı aktif edin: assay license activate <LISANS_ANAHTARI>")
-            print("[*] Takım lisansı edinmek için: https://ai.softably.tech\n")
+            _license_required("The PR bot", "Team")
             sys.exit(1)
         from assay.cli.pr_bot import run_pr_bot
         sys.exit(run_pr_bot())
@@ -267,9 +277,7 @@ def main():
     elif args.command == "install-hooks":
         from assay.core.license_manager import AssayLicenseManager
         if not AssayLicenseManager.has_pro_access():
-            print("\n[🔒 DEVELOPER PRO GEREKLİ / PRO REQUIRED]")
-            print("[*] Otomatik Git Pre-Commit engelleme kancası Developer Pro lisansı gerektirir.")
-            print("[*] Lisansınızı aktif edin: assay license activate <LISANS_ANAHTARI>\n")
+            _license_required("The pre-commit hook", "Pro")
             sys.exit(1)
         git_dir = os.path.join(os.getcwd(), ".git")
         if not os.path.exists(git_dir):
@@ -391,6 +399,10 @@ def main():
     elif args.command == "roslyn":
         sys.exit(run_roslyn_cmd(args))
 
+    elif args.command == "doctor":
+        from assay.cli.doctor import run_doctor
+        sys.exit(run_doctor(args.path, all_languages=args.all, as_json=args.json))
+
     elif args.command == "run-tests":
         from assay.core.test_runner import format_report, run_tests
         run = run_tests(args.path, test_filter=args.test_filter, timeout=args.timeout, framework=args.framework)
@@ -508,8 +520,27 @@ def main():
         def status_cb(attempt, file_name, comp_res):
             print_iteration_status(attempt, file_name, comp_res, config.max_retries)
 
-        loop = AssayDeterminismLoop(generator=generator, config=config, status_callback=status_cb)
-        result = loop.execute(args.prompt, target_language=args.language)
+        import contextlib
+        verifier_ctx = contextlib.nullcontext()
+        if args.test_project:
+            if not args.output:
+                print("[x] --test-project needs --output: the file the tests import.")
+                sys.exit(2)
+            from assay.core.test_feedback import ProjectTestVerifier
+            if os.path.exists(args.output):
+                snap_id = AssaySnapshotManager().take_snapshot(args.output, description=f"AI Synthesis: {args.prompt[:30]}")
+                print(f"[*] Created safety snapshot [{snap_id}]. Run 'assay undo' to revert anytime.")
+                args.output_snapshotted = True
+            verifier_ctx = ProjectTestVerifier(args.test_project, args.output, test_filter=args.test_filter, log=print)
+
+        with verifier_ctx as verifier:
+            loop = AssayDeterminismLoop(generator=generator, config=config, status_callback=status_cb,
+                                        test_verifier=verifier)
+            try:
+                result = loop.execute(args.prompt, target_language=args.language)
+            except RuntimeError as exc:  # e.g. no tests found in --test-project
+                print(f"[x] {exc}")
+                sys.exit(2)
 
         if result.is_success and result.final_code:
             print_final_safe_output(
@@ -528,7 +559,7 @@ def main():
                 print(f"[*] {test_res.summary}")
 
             if args.output:
-                if os.path.exists(args.output):
+                if os.path.exists(args.output) and not getattr(args, "output_snapshotted", False):
                     snap_mgr = AssaySnapshotManager()
                     snap_id = snap_mgr.take_snapshot(args.output, description=f"AI Synthesis: {args.prompt[:30]}")
                     print(f"[*] Created safety snapshot [{snap_id}]. Run 'assay undo' to revert anytime.")
