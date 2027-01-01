@@ -1,0 +1,10 @@
+{
+ "task": "cs01_subtotal",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class PriceCalculator\n{\n    public static Money Subtotal(Order order)\n    {\n        if (order.Lines.Count == 0)\n            throw new ShopException(\"EMPTY_ORDER\", \"Cannot calculate subtotal for an empty order.\");\n\n        var subtotal = Money.Zero(order.Lines.First().UnitPrice.Currency);\n        foreach (var line in order.Lines)\n        {\n            if (line.UnitPrice.Currency != subtotal.Currency)\n                throw new ShopException(\"CURRENCY_MISMATCH\", $\"Cannot add {line.UnitPrice.Currency} to {subtotal.Currency}.\");\n            subtotal = subtotal.Add(line.Total);\n        }\n        return subtotal;\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 939,
+  "output_tokens": 134,
+  "seconds": 30.2
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "task": "py10_csv_import",
+ "round": 0,
+ "reply": "```python\nimport csv\nfrom decimal import Decimal\nfrom typing import Iterator\n\nfrom shop.errors import ShopError\nfrom shop.models import Product\n\n\ndef parse_products(text: str) -> list[Product]:\n    reader = csv.reader(text.splitlines(), quotechar='\"')\n    header = next(reader)\n    if header != [\"sku\", \"name\", \"price\", \"currency\", \"stock\"]:\n        raise ShopError(\"BAD_HEADER\", \"Invalid header\")\n\n    products = []\n    for line_number, row in enumerate(reader, start=2):\n        if not row:\n            continue\n\n        try:\n            sku, name, price_str, currency, stock_str = row\n            price = Decimal(price_str)\n            stock = int(stock_str)\n            if stock < 0:\n                raise ValueError\n        except (ValueError, TypeError) as e:\n            raise ShopError(f\"BAD_ROW\", f\"Error parsing line {line_number}: {e}\")\n\n        products.append(Product(sku, name, Money(price, currency), stock))\n\n    return products\n```",
+ "usage": {
+  "input_tokens": 1156,
+  "output_tokens": 214,
+  "seconds": 19.2
+ }
+}

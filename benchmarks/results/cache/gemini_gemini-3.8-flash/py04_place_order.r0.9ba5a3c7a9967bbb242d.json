@@ -1,0 +1,12 @@
+{
+ "task": "py04_place_order",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom shop.errors import ShopError\nfrom shop.models import Order, OrderLine, OrderStatus, Product\nfrom shop.repositories import Clock, OrderRepository, ProductRepository\n\n\nclass OrderService:\n    def __init__(\n        self,\n        orders: OrderRepository,\n        products: ProductRepository,\n        clock: Clock,\n    ) -> None:\n        self._orders = orders\n        self._products = products\n        self._clock = clock\n\n    async def place_order(self, customer_email: str, items: list[tuple[str, int]]) -> Order:\n        if not items:\n            raise ShopError(\"EMPTY_ORDER\", \"Order must contain at least one item.\")\n\n        merged_quantities: dict[str, int] = {}\n        for sku, quantity in items:\n            if quantity <= 0:\n                raise ValueError(f\"Quantity must be positive, got {quantity}.\")\n            merged_quantities[sku] = merged_quantities.get(sku, 0) + quantity\n\n        validated_items: list[tuple[Product, int]] = []\n        for sku, quantity in merged_quantities.items():\n            product = self._products.find_by_sku(sku)\n            if product is None:\n                raise ShopError(\"UNKNOWN_SKU\", f\"Product with SKU '{sku}' not found.\")\n            if product.stock < quantity:\n                raise ShopError(\"OUT_OF_STOCK\", f\"Not enough stock for SKU '{sku}'.\")\n            validated_items.append((product, quantity))\n\n        lines: list[OrderLine] = []\n        for product, quantity in validated_items:\n            product.stock -= quantity\n            self._products.save(product)\n            lines.append(OrderLine(sku=product.sku, quantity=quantity, unit_price=product.price))\n\n        order = Order(\n            customer_email=customer_email,\n            lines=lines,\n            status=OrderStatus.PENDING,\n            created_at=self._clock.now(),\n        )\n        await self._orders.save(order)\n        return order\n```",
+ "usage": {
+  "input_tokens": 1356,
+  "output_tokens": 481,
+  "thinking_tokens": 1632,
+  "finish_reason": "STOP",
+  "seconds": 25.5
+ }
+}

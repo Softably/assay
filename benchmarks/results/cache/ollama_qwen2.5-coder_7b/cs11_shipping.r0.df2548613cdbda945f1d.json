@@ -1,0 +1,10 @@
+{
+ "task": "cs11_shipping",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class ShippingCalculator\n{\n    private static readonly Dictionary<string, decimal> _rates = new(StringComparer.OrdinalIgnoreCase)\n    {\n        { \"TR\", 3.00m },\n        { \"DE\", 7.50m },\n        { \"FR\", 7.50m },\n        { \"NL\", 7.50m }\n    };\n\n    public static Money Cost(Order order, string countryCode)\n    {\n        if (string.IsNullOrWhiteSpace(countryCode))\n            throw new ArgumentException(\"COUNTRY_CODE_INVALID\", nameof(countryCode));\n\n        countryCode = countryCode.Trim();\n\n        if (order.Lines.Count == 0)\n            throw new ShopException(\"EMPTY_ORDER\", \"Cannot calculate shipping for an empty order.\");\n\n        var subtotal = order.Lines.Sum(line => line.Total.Amount);\n        var currency = order.Lines.First().UnitPrice.Currency;\n\n        if (order.Lines.Any(line => line.UnitPrice.Currency != currency))\n            throw new ShopException(\"CURRENCY_MISMATCH\", \"Cannot calculate shipping with mixed currencies.\");\n\n        if (subtotal >= 50m && _rates.ContainsKey(countryCode))\n            return Money.Zero(currency);\n\n        return new Money(_rates.GetValueOrDefault(countryCode, 15.00m), currency);\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1029,
+  "output_tokens": 259,
+  "seconds": 21.4
+ }
+}

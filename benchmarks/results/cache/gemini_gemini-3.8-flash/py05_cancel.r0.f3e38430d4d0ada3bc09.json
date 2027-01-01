@@ -1,0 +1,12 @@
+{
+ "task": "py05_cancel",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom uuid import UUID\n\nfrom shop.errors import ShopError\nfrom shop.models import OrderStatus\nfrom shop.repositories import OrderRepository, ProductRepository\n\n\nclass OrderCancellation:\n    def __init__(self, orders: OrderRepository, products: ProductRepository) -> None:\n        self._orders = orders\n        self._products = products\n\n    async def cancel(self, order_id: UUID) -> None:\n        order = await self._orders.get(order_id)\n        if order is None:\n            raise ShopError(\"NOT_FOUND\", f\"Order {order_id} not found.\")\n\n        if order.status == OrderStatus.SHIPPED:\n            raise ShopError(\"INVALID_STATE\", f\"Cannot cancel shipped order {order_id}.\")\n\n        if order.status == OrderStatus.CANCELLED:\n            return\n\n        for line in order.lines:\n            product = self._products.find_by_sku(line.sku)\n            if product is None:\n                continue\n            product.stock += line.quantity\n            self._products.save(product)\n\n        order.status = OrderStatus.CANCELLED\n        await self._orders.save(order)\n```",
+ "usage": {
+  "input_tokens": 1264,
+  "output_tokens": 272,
+  "thinking_tokens": 1293,
+  "finish_reason": "STOP",
+  "seconds": 30.6
+ }
+}

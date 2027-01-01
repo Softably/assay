@@ -1,0 +1,12 @@
+{
+ "task": "py02_discount",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom decimal import Decimal, ROUND_HALF_UP\n\nfrom shop.models import Money\n\n\ndef apply_percent(price: Money, percent: Decimal | int) -> Money:\n    if percent < 0 or percent > 100:\n        raise ValueError(\"Percent must be between 0 and 100.\")\n\n    factor = (Decimal(100) - Decimal(percent)) / Decimal(100)\n    discounted_amount = (price.amount * factor).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n    return Money(amount=discounted_amount, currency=price.currency)\n```",
+ "usage": {
+  "input_tokens": 1196,
+  "output_tokens": 153,
+  "thinking_tokens": 1898,
+  "finish_reason": "STOP",
+  "seconds": 13.3
+ }
+}

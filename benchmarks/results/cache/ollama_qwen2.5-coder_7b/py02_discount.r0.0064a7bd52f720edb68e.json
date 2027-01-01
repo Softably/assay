@@ -1,0 +1,10 @@
+{
+ "task": "py02_discount",
+ "round": 0,
+ "reply": "```python\nfrom decimal import Decimal, ROUND_HALF_DOWN\n\ndef apply_percent(price: Money, percent: Decimal | int) -> Money:\n    if not 0 <= percent <= 100:\n        raise ValueError(\"Percent must be between 0 and 100\")\n    discount_amount = price.amount * Decimal(percent) / Decimal(\"100\")\n    discounted_amount = price.amount - discount_amount\n    return replace(price, amount=discounted_amount.quantize(Decimal(\"0.00\"), rounding=ROUND_HALF_DOWN))\n```",
+ "usage": {
+  "input_tokens": 1049,
+  "output_tokens": 112,
+  "seconds": 10.7
+ }
+}

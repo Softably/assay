@@ -1,0 +1,12 @@
+{
+ "task": "py13_retry",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nimport asyncio\nfrom collections.abc import Awaitable, Callable\nfrom typing import TypeVar\n\nT = TypeVar(\"T\")\n\n\nasync def retry_async(operation: Callable[[], Awaitable[T]], max_attempts: int) -> T:\n    if max_attempts < 1:\n        raise ValueError(\"max_attempts must be at least 1\")\n\n    for attempt in range(max_attempts):\n        try:\n            return await operation()\n        except asyncio.CancelledError:\n            raise\n        except Exception:\n            if attempt == max_attempts - 1:\n                raise\n```",
+ "usage": {
+  "input_tokens": 1252,
+  "output_tokens": 143,
+  "thinking_tokens": 1311,
+  "finish_reason": "STOP",
+  "seconds": 10.7
+ }
+}

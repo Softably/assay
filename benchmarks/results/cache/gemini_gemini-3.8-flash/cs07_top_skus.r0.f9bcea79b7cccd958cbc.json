@@ -1,0 +1,12 @@
+{
+ "task": "cs07_top_skus",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class OrderStats\n{\n    public static IReadOnlyList<(string Sku, int Quantity)> TopSkus(IEnumerable<Order> orders, int count)\n    {\n        ArgumentNullException.ThrowIfNull(orders);\n\n        if (count < 0)\n        {\n            throw new ArgumentOutOfRangeException(nameof(count), count, \"Count cannot be negative.\");\n        }\n\n        if (count == 0)\n        {\n            return Array.Empty<(string Sku, int Quantity)>();\n        }\n\n        return orders\n            .Where(o => o.Status != OrderStatus.Cancelled)\n            .SelectMany(o => o.Lines)\n            .GroupBy(l => l.Sku, StringComparer.Ordinal)\n            .Select(g => (Sku: g.Key, Quantity: g.Sum(l => l.Quantity)))\n            .OrderByDescending(x => x.Quantity)\n            .ThenBy(x => x.Sku, StringComparer.Ordinal)\n            .Take(count)\n            .ToList();\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1109,
+  "output_tokens": 244,
+  "thinking_tokens": 1022,
+  "finish_reason": "STOP",
+  "seconds": 8.4
+ }
+}

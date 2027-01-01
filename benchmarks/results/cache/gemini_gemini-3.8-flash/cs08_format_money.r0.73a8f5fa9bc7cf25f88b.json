@@ -1,0 +1,12 @@
+{
+ "task": "cs08_format_money",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\nusing System.Globalization;\n\npublic static class MoneyFormatter\n{\n    public static string Format(Money money)\n    {\n        ArgumentNullException.ThrowIfNull(money);\n\n        var formattedAmount = Math.Abs(money.Amount).ToString(\"N2\", CultureInfo.InvariantCulture);\n        return money.Amount < 0m\n            ? $\"-{money.Currency} {formattedAmount}\"\n            : $\"{money.Currency} {formattedAmount}\";\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1109,
+  "output_tokens": 112,
+  "thinking_tokens": 1756,
+  "finish_reason": "STOP",
+  "seconds": 13.2
+ }
+}

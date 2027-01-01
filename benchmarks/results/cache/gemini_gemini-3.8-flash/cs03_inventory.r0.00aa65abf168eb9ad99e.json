@@ -1,0 +1,12 @@
+{
+ "task": "cs03_inventory",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic sealed class InventoryService\n{\n    private readonly IProductRepository _products;\n\n    public InventoryService(IProductRepository products)\n    {\n        _products = products ?? throw new ArgumentNullException(nameof(products));\n    }\n\n    public void Reserve(string sku, int quantity)\n    {\n        if (quantity <= 0)\n            throw new ArgumentOutOfRangeException(nameof(quantity), \"Quantity must be greater than zero.\");\n\n        var product = _products.FindBySku(sku)\n            ?? throw new ShopException(\"UNKNOWN_SKU\", $\"Product with SKU '{sku}' was not found.\");\n\n        if (product.Stock < quantity)\n            throw new ShopException(\"OUT_OF_STOCK\", $\"Insufficient stock for SKU '{sku}'.\");\n\n        product.Stock -= quantity;\n        _products.Save(product);\n    }\n\n    public void Release(string sku, int quantity)\n    {\n        if (quantity <= 0)\n            throw new ArgumentOutOfRangeException(nameof(quantity), \"Quantity must be greater than zero.\");\n\n        var product = _products.FindBySku(sku)\n            ?? throw new ShopException(\"UNKNOWN_SKU\", $\"Product with SKU '{sku}' was not found.\");\n\n        product.Stock += quantity;\n        _products.Save(product);\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1167,
+  "output_tokens": 296,
+  "thinking_tokens": 753,
+  "finish_reason": "STOP",
+  "seconds": 36.8
+ }
+}

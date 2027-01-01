@@ -1,0 +1,12 @@
+{
+ "task": "py12_caching_repo",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom shop.models import Product\nfrom shop.repositories import ProductRepository\n\n\nclass CachingProductRepository:\n    def __init__(self, inner: ProductRepository) -> None:\n        self._inner = inner\n        self._cache: dict[str, Product | None] = {}\n\n    def find_by_sku(self, sku: str) -> Product | None:\n        if sku not in self._cache:\n            self._cache[sku] = self._inner.find_by_sku(sku)\n        return self._cache[sku]\n\n    def all(self) -> list[Product]:\n        return self._inner.all()\n\n    def save(self, product: Product) -> None:\n        self._inner.save(product)\n        self._cache[product.sku] = product\n```",
+ "usage": {
+  "input_tokens": 1252,
+  "output_tokens": 189,
+  "thinking_tokens": 844,
+  "finish_reason": "STOP",
+  "seconds": 13.2
+ }
+}

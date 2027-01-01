@@ -1,0 +1,12 @@
+{
+ "task": "py04_place_order",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom shop.errors import ShopError\nfrom shop.models import Order, OrderLine, OrderStatus, Product\nfrom shop.repositories import Clock, OrderRepository, ProductRepository\n\n\nclass OrderService:\n    def __init__(\n        self,\n        orders: OrderRepository,\n        products: ProductRepository,\n        clock: Clock,\n    ) -> None:\n        self._orders = orders\n        self._products = products\n        self._clock = clock\n\n    async def place_order(\n        self, customer_email: str, items: list[tuple[str, int]]\n    ) -> Order:\n        if not items:\n            raise ShopError(\"EMPTY_ORDER\", \"Order must contain at least one item.\")\n\n        quantities: dict[str, int] = {}\n        for sku, quantity in items:\n            if quantity <= 0:\n                raise ValueError(\n                    f\"Quantity for SKU {sku!r} must be positive, got {quantity}.\"\n                )\n            quantities[sku] = quantities.get(sku, 0) + quantity\n\n        resolved: list[tuple[Product, int]] = []\n        for sku, quantity in quantities.items():\n            product = self._products.find_by_sku(sku)\n            if product is None:\n                raise ShopError(\"UNKNOWN_SKU\", f\"Unknown SKU: {sku}.\")\n            if product.stock < quantity:\n                raise ShopError(\n                    \"OUT_OF_STOCK\",\n                    f\"Not enough stock for SKU {sku}: requested {quantity}, available {product.stock}.\",\n                )\n            resolved.append((product, quantity))\n\n        lines: list[OrderLine] = []\n        for product, quantity in resolved:\n            product.stock -= quantity\n            self._products.save(product)\n            lines.append(\n                OrderLine(sku=product.sku, quantity=quantity, unit_price=product.price)\n            )\n\n        order = Order(\n            customer_email=customer_email,\n            lines=lines,\n            status=OrderStatus.PENDING,\n            created_at=self._clock.now(),\n        )\n        await self._orders.save(order)\n        return order\n```",
+ "usage": {
+  "input_tokens": 1381,
+  "output_tokens": 500,
+  "thinking_tokens": 2064,
+  "finish_reason": "STOP",
+  "seconds": 73.6
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "task": "cs14_date_range",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class OrderSearch\n{\n    public static IReadOnlyList<Order> Between(IEnumerable<Order> orders, DateTimeOffset from, DateTimeOffset to)\n    {\n        ArgumentNullException.ThrowIfNull(orders);\n\n        if (from > to)\n            throw new ArgumentException(\"'from' must not be later than 'to'.\", nameof(from));\n\n        return orders\n            .Where(order => order.CreatedAt >= from && order.CreatedAt < to)\n            .OrderBy(order => order.CreatedAt)\n            .ToList();\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1178,
+  "output_tokens": 142,
+  "thinking_tokens": 797,
+  "finish_reason": "STOP",
+  "seconds": 58.3
+ }
+}

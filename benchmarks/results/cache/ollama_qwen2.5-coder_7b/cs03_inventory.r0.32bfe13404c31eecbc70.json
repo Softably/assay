@@ -1,0 +1,10 @@
+{
+ "task": "cs03_inventory",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic sealed class InventoryService\n{\n    private readonly IProductRepository _products;\n\n    public InventoryService(IProductRepository products)\n    {\n        _products = products ?? throw new ArgumentNullException(nameof(products));\n    }\n\n    public void Reserve(string sku, int quantity)\n    {\n        if (quantity <= 0)\n            throw new ArgumentOutOfRangeException(nameof(quantity), \"Quantity must be greater than zero.\");\n\n        var product = _products.FindBySku(sku);\n        if (product == null)\n            throw new ShopException(\"UNKNOWN_SKU\", \"The specified SKU does not exist.\");\n\n        if (product.Stock < quantity)\n            throw new ShopException(\"OUT_OF_STOCK\", \"Not enough stock to reserve.\");\n\n        product.Stock -= quantity;\n        _products.Save(product);\n    }\n\n    public void Release(string sku, int quantity)\n    {\n        if (quantity <= 0)\n            throw new ArgumentOutOfRangeException(nameof(quantity), \"Quantity must be greater than zero.\");\n\n        var product = _products.FindBySku(sku);\n        if (product == null)\n            throw new ShopException(\"UNKNOWN_SKU\", \"The specified SKU does not exist.\");\n\n        product.Stock += quantity;\n        _products.Save(product);\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1018,
+  "output_tokens": 253,
+  "seconds": 21.4
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "task": "cs10_csv_import",
+ "round": 0,
+ "reply": "```csharp\nusing System.Globalization;\nusing System.Text.RegularExpressions;\n\nnamespace Shop;\n\npublic static class CsvProductImporter\n{\n    public static IReadOnlyList<Product> Parse(string csv)\n    {\n        var lines = csv.Split(new[] { '\\n', '\\r' }, StringSplitOptions.RemoveEmptyEntries);\n        if (lines[0] != \"sku,name,price,currency,stock\")\n            throw new ShopException(\"BAD_HEADER\", \"Header must be sku,name,price,currency,stock\");\n\n        var products = new List<Product>();\n        for (int i = 1; i < lines.Length; i++)\n        {\n            var fields = ParseCsvLine(lines[i], i + 1);\n            if (fields.Length != 5)\n                throw new ShopException(\"BAD_ROW\", $\"Line {i + 1} has the wrong number of fields\");\n\n            if (!decimal.TryParse(fields[2], NumberStyles.Any, CultureInfo.InvariantCulture, out var price))\n                throw new ShopException(\"BAD_ROW\", $\"Line {i + 1} has an unparsable price\");\n\n            if (!int.TryParse(fields[4], NumberStyles.Any, CultureInfo.InvariantCulture, out var stock) || stock < 0)\n                throw new ShopException(\"BAD_ROW\", $\"Line {i + 1} has an invalid stock\");\n\n            products.Add(new Product\n            {\n                Sku = fields[0],\n                Name = fields[1],\n                Price = new Money(price, fields[3]),\n                Stock = stock\n            });\n        }\n\n        return products;\n    }\n\n    private static string[] ParseCsvLine(string line, int lineNumber)\n    {\n        var regex = new Regex(\"\\\"([^\\\"]*(?:\\\"\\\"[^\\\"]*)*)\\\"|([^,]*)\");\n        var matches = regex.Matches(line);\n        var fields = new string[matches.Count];\n        for (int i = 0; i < matches.Count; i++)\n        {\n            var match = matches[i];\n            fields[i] = match.Success ? match.Groups[1].Value.Replace(\"\\\"\\\"\", \"\\\"\") : match.Groups[2].Value;\n        }\n        return fields;\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1067,
+  "output_tokens": 434,
+  "seconds": 35.4
+ }
+}

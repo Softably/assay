@@ -1,0 +1,12 @@
+{
+ "task": "cs08_format_money",
+ "round": 0,
+ "reply": "```csharp\nusing System.Globalization;\n\nnamespace Shop;\n\npublic static class MoneyFormatter\n{\n    public static string Format(Money money)\n    {\n        ArgumentNullException.ThrowIfNull(money);\n\n        var rounded = Math.Round(money.Amount, 2, MidpointRounding.AwayFromZero);\n        var sign = rounded < 0m ? \"-\" : string.Empty;\n        var amount = Math.Abs(rounded).ToString(\"N2\", CultureInfo.InvariantCulture);\n\n        return $\"{sign}{money.Currency} {amount}\";\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1164,
+  "output_tokens": 130,
+  "thinking_tokens": 1738,
+  "finish_reason": "STOP",
+  "seconds": 231.4
+ }
+}

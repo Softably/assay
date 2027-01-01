@@ -1,0 +1,12 @@
+{
+ "task": "cs12_caching_repo",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic sealed class CachingProductRepository : IProductRepository\n{\n    private readonly IProductRepository _inner;\n    private readonly Dictionary<string, Product?> _cache = new(StringComparer.Ordinal);\n    private readonly object _gate = new();\n\n    public CachingProductRepository(IProductRepository inner)\n    {\n        ArgumentNullException.ThrowIfNull(inner);\n        _inner = inner;\n    }\n\n    public Product? FindBySku(string sku)\n    {\n        lock (_gate)\n        {\n            if (_cache.TryGetValue(sku, out var cached))\n                return cached;\n\n            var product = _inner.FindBySku(sku);\n            _cache[sku] = product;\n            return product;\n        }\n    }\n\n    public IReadOnlyCollection<Product> All() => _inner.All();\n\n    public void Save(Product product)\n    {\n        ArgumentNullException.ThrowIfNull(product);\n\n        lock (_gate)\n        {\n            _inner.Save(product);\n            _cache[product.Sku] = product;\n        }\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1188,
+  "output_tokens": 259,
+  "thinking_tokens": 957,
+  "finish_reason": "STOP",
+  "seconds": 106.5
+ }
+}

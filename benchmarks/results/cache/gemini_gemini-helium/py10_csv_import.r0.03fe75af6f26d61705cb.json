@@ -1,0 +1,12 @@
+{
+ "task": "py10_csv_import",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nimport csv\nfrom decimal import Decimal, InvalidOperation\n\nfrom shop.errors import ShopError\nfrom shop.models import Money, Product\n\n_HEADER = \"sku,name,price,currency,stock\"\n_EXPECTED_FIELDS = 5\n\n\ndef _strip_cr(line: str) -> str:\n    return line[:-1] if line.endswith(\"\\r\") else line\n\n\ndef _parse_row(line: str, line_no: int) -> Product:\n    try:\n        fields = next(csv.reader([line], strict=True))\n    except csv.Error as exc:\n        raise ShopError(\"BAD_ROW\", f\"Malformed CSV on line {line_no}: {exc}.\") from exc\n\n    if len(fields) != _EXPECTED_FIELDS:\n        raise ShopError(\n            \"BAD_ROW\",\n            f\"Expected {_EXPECTED_FIELDS} fields on line {line_no}, got {len(fields)}.\",\n        )\n\n    sku, name, raw_price, currency, raw_stock = fields\n\n    try:\n        price = Decimal(raw_price)\n    except InvalidOperation as exc:\n        raise ShopError(\"BAD_ROW\", f\"Invalid price {raw_price!r} on line {line_no}.\") from exc\n\n    if not price.is_finite():\n        raise ShopError(\"BAD_ROW\", f\"Invalid price {raw_price!r} on line {line_no}.\")\n\n    try:\n        stock = int(raw_stock)\n    except ValueError as exc:\n        raise ShopError(\"BAD_ROW\", f\"Invalid stock {raw_stock!r} on line {line_no}.\") from exc\n\n    if stock < 0:\n        raise ShopError(\"BAD_ROW\", f\"Negative stock {stock} on line {line_no}.\")\n\n    return Product(\n        sku=sku,\n        name=name,\n        price=Money(amount=price, currency=currency),\n        stock=stock,\n    )\n\n\ndef parse_products(text: str) -> list[Product]:\n    lines = text.split(\"\\n\")\n    header = _strip_cr(lines[0])\n    if header != _HEADER:\n        raise ShopError(\"BAD_HEADER\", f\"Expected header {_HEADER!r}, got {header!r}.\")\n\n    products: list[Product] = []\n    for line_no, raw_line in enumerate(lines[1:], start=2):\n        line = _strip_cr(raw_line)\n        if not line.strip():\n            continue\n        products.append(_parse_row(line, line_no))\n\n    return products\n```",
+ "usage": {
+  "input_tokens": 1342,
+  "output_tokens": 599,
+  "thinking_tokens": 3061,
+  "finish_reason": "STOP",
+  "seconds": 12.1
+ }
+}

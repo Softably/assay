@@ -1,0 +1,12 @@
+{
+ "task": "py14_date_range",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom collections.abc import Iterable\nfrom datetime import datetime\n\nfrom shop.models import Order\n\n\ndef orders_between(orders: Iterable[Order], start: datetime, end: datetime) -> list[Order]:\n    if start > end:\n        raise ValueError(\"start must not be later than end\")\n\n    matching = [order for order in orders if start <= order.created_at < end]\n    return sorted(matching, key=lambda order: order.created_at)\n```",
+ "usage": {
+  "input_tokens": 1225,
+  "output_tokens": 114,
+  "thinking_tokens": 1285,
+  "finish_reason": "STOP",
+  "seconds": 22.4
+ }
+}

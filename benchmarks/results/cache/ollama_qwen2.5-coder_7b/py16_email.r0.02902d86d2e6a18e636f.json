@@ -1,0 +1,10 @@
+{
+ "task": "py16_email",
+ "round": 0,
+ "reply": "```python\nimport re\n\ndef normalize_email(email: str | None) -> str:\n    if email is None:\n        raise ValueError(\"Email cannot be None\")\n    \n    email = email.strip()\n    \n    if not email.count('@') == 1:\n        raise ValueError(\"Email must contain exactly one '@'\")\n    \n    local_part, domain = email.split('@')\n    \n    if not local_part or not domain:\n        raise ValueError(\"Email must have a non-empty local part and domain\")\n    \n    if not domain.count('.') == 1 or domain.startswith('.') or domain.endswith('.'):\n        raise ValueError(\"Domain must contain exactly one '.' and not start or end with it\")\n    \n    if not domain.islower():\n        raise ValueError(\"Domain must be in lower case\")\n    \n    if not local_part.isalnum() and not re.match(r'^[a-zA-Z0-9._%+-]+$', local_part):\n        raise ValueError(\"Local part must be alphanumeric or contain '.', '_', '%', '+', '-'\")\n    \n    return f\"{local_part}@{domain.lower()}\"\n```",
+ "usage": {
+  "input_tokens": 1071,
+  "output_tokens": 219,
+  "seconds": 18.5
+ }
+}

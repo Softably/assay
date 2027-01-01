@@ -1,0 +1,12 @@
+{
+ "task": "cs01_subtotal",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic static class PriceCalculator\n{\n    public static Money Subtotal(Order order)\n    {\n        ArgumentNullException.ThrowIfNull(order);\n\n        if (order.Lines.Count == 0)\n        {\n            throw new ShopException(\"EMPTY_ORDER\", \"Order has no lines.\");\n        }\n\n        Money subtotal = order.Lines[0].Total;\n        for (int i = 1; i < order.Lines.Count; i++)\n        {\n            subtotal = subtotal.Add(order.Lines[i].Total);\n        }\n\n        return subtotal;\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1082,
+  "output_tokens": 147,
+  "thinking_tokens": 1200,
+  "finish_reason": "STOP",
+  "seconds": 15.5
+ }
+}

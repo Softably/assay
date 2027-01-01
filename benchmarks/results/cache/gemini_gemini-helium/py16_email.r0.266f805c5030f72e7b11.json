@@ -1,0 +1,12 @@
+{
+ "task": "py16_email",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\n\ndef normalize_email(email: str | None) -> str:\n    if email is None or not isinstance(email, str):\n        raise ValueError(\"Email must be a string.\")\n\n    cleaned = email.strip()\n    if any(ch.isspace() for ch in cleaned):\n        raise ValueError(\"Email must not contain whitespace.\")\n\n    if cleaned.count(\"@\") != 1:\n        raise ValueError(\"Email must contain exactly one '@'.\")\n\n    local, domain = cleaned.split(\"@\")\n    if not local or not domain:\n        raise ValueError(\"Email must have a non-empty local part and domain.\")\n\n    if \".\" not in domain or domain.startswith(\".\") or domain.endswith(\".\"):\n        raise ValueError(\"Email domain must contain a '.' not at the start or end.\")\n\n    return f\"{local}@{domain.lower()}\"\n```",
+ "usage": {
+  "input_tokens": 1245,
+  "output_tokens": 200,
+  "thinking_tokens": 1513,
+  "finish_reason": "STOP",
+  "seconds": 63.8
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "task": "py03_inventory",
+ "round": 2,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom typing import Protocol\n\nfrom shop.errors import ShopError\nfrom shop.models import Product, ProductRepository\n\n\nclass InventoryService:\n    def __init__(self, products: ProductRepository) -> None:\n        self._products = products\n\n    def reserve(self, sku: str, quantity: int) -> None:\n        if quantity <= 0:\n            raise ValueError(\"Quantity must be greater than zero\")\n        product = self._products.find_by_sku(sku)\n        if product is None:\n            raise ShopError(\"UNKNOWN_SKU\", f\"Product with SKU {sku} not found\")\n        if product.stock < quantity:\n            raise ShopError(\"OUT_OF_STOCK\", f\"Not enough stock for SKU {sku}\")\n        product.stock -= quantity\n        self._products.save(product)\n\n    def release(self, sku: str, quantity: int) -> None:\n        if quantity <= 0:\n            raise ValueError(\"Quantity must be greater than zero\")\n        product = self._products.find_by_sku(sku)\n        if product is None:\n            raise ShopError(\"UNKNOWN_SKU\", f\"Product with SKU {sku} not found\")\n        product.stock += quantity\n        self._products.save(product)\n```",
+ "usage": {
+  "input_tokens": 1445,
+  "output_tokens": 254,
+  "seconds": 20.3
+ }
+}

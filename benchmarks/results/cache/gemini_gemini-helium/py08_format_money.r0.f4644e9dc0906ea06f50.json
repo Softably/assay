@@ -1,0 +1,12 @@
+{
+ "task": "py08_format_money",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom decimal import ROUND_HALF_UP, Decimal\n\nfrom shop.models import Money\n\n_TWO_DECIMALS = Decimal(\"0.01\")\n\n\ndef format_money(money: Money) -> str:\n    rounded = money.amount.quantize(_TWO_DECIMALS, rounding=ROUND_HALF_UP)\n    sign = \"-\" if rounded < 0 else \"\"\n    return f\"{sign}{money.currency} {abs(rounded):,.2f}\"\n```",
+ "usage": {
+  "input_tokens": 1255,
+  "output_tokens": 115,
+  "thinking_tokens": 1149,
+  "finish_reason": "STOP",
+  "seconds": 59.8
+ }
+}

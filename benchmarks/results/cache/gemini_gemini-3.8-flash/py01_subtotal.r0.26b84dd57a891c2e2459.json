@@ -1,0 +1,12 @@
+{
+ "task": "py01_subtotal",
+ "round": 0,
+ "reply": "```python\nfrom __future__ import annotations\n\nfrom shop.errors import ShopError\nfrom shop.models import Money, Order\n\n\ndef subtotal(order: Order) -> Money:\n    if not order.lines:\n        raise ShopError(\"EMPTY_ORDER\", \"Cannot calculate subtotal for an empty order.\")\n\n    total = order.lines[0].total\n    for line in order.lines[1:]:\n        total = total.add(line.total)\n    return total\n```",
+ "usage": {
+  "input_tokens": 1182,
+  "output_tokens": 106,
+  "thinking_tokens": 1507,
+  "finish_reason": "STOP",
+  "seconds": 100.1
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "task": "cs05_cancel",
+ "round": 0,
+ "reply": "```csharp\nnamespace Shop;\n\npublic sealed class OrderCancellation\n{\n    private readonly IOrderRepository _orders;\n    private readonly IProductRepository _products;\n\n    public OrderCancellation(IOrderRepository orders, IProductRepository products)\n    {\n        _orders = orders;\n        _products = products;\n    }\n\n    public async Task CancelAsync(Guid orderId, CancellationToken cancellationToken = default)\n    {\n        var order = await _orders.GetAsync(orderId, cancellationToken);\n        if (order == null)\n            throw new ShopException(\"NOT_FOUND\", \"Order not found.\");\n\n        if (order.Status == OrderStatus.Shipped)\n            throw new ShopException(\"INVALID_STATE\", \"Cannot cancel a shipped order.\");\n\n        if (order.Status == OrderStatus.Cancelled)\n            return;\n\n        foreach (var line in order.Lines)\n        {\n            var product = await _products.FindBySku(line.Sku);\n            if (product != null)\n            {\n                product.Stock += line.Quantity;\n                _products.Save(product);\n            }\n        }\n\n        order.Status = OrderStatus.Cancelled;\n        await _orders.SaveAsync(order, cancellationToken);\n    }\n}\n```",
+ "usage": {
+  "input_tokens": 1003,
+  "output_tokens": 230,
+  "seconds": 21.2
+ }
+}

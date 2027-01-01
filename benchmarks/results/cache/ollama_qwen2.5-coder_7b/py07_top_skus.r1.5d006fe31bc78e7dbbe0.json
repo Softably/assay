@@ -1,0 +1,10 @@
+{
+ "task": "py07_top_skus",
+ "round": 1,
+ "reply": "```python\nfrom collections.abc import Iterable\nfrom typing import List, Tuple\n\nfrom shop.models import Order, OrderStatus, OrderLine\n\ndef top_skus(orders: Iterable[Order], count: int) -> List[Tuple[str, int]]:\n    if count < 0:\n        raise ValueError(\"count must be non-negative\")\n    \n    sku_quantity: dict[str, int] = {}\n    \n    for order in orders:\n        if order.status != OrderStatus.CANCELLED:\n            for line in order.lines:\n                sku_quantity[line.sku] = sku_quantity.get(line.sku, 0) + line.quantity\n    \n    sorted_skus = sorted(sku_quantity.items(), key=lambda item: (-item[1], item[0]))\n    \n    return sorted_skus[:count]\n```",
+ "usage": {
+  "input_tokens": 1320,
+  "output_tokens": 163,
+  "seconds": 16.2
+ }
+}
